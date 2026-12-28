@@ -34,6 +34,8 @@ object Keys {
     val ACCENT = intPreferencesKey("accent")
     val USE24 = booleanPreferencesKey("use24")
     val NOTIFY = intPreferencesKey("notify")
+    val OCC_NOTIFY = intPreferencesKey("occ_notify")
+    val OCC_KINDS = intPreferencesKey("occ_kinds")
     val TASBEEH_COUNT = intPreferencesKey("tasbeeh_count")
     val TASBEEH_PRESET = intPreferencesKey("tasbeeh_preset")
     val TASBEEH_TARGET = intPreferencesKey("tasbeeh_target")
@@ -75,6 +77,10 @@ data class UserSettings(
     val use24: Boolean = false,
     /** Bit i set = remind for prayer i (0 fajr .. 5 isha; bit 1 = sunrise). */
     val notify: Int = 0,
+    /** Occasion reminders: bit 0 = morning of, bit 1 = evening before. 0 = off. */
+    val occasionNotify: Int = 0,
+    /** Which occasions: bit 0 celebrations, bit 1 commemorations, bit 2 other. */
+    val occasionKinds: Int = 7,
     val tasbeehCount: Int = 0,
     val tasbeehPreset: Int = 0,
     val tasbeehTarget: Int = 33,
@@ -143,6 +149,8 @@ class SettingsRepo(private val ctx: Context) {
             accent = p[Keys.ACCENT] ?: 0,
             use24 = p[Keys.USE24] ?: false,
             notify = p[Keys.NOTIFY] ?: 0,
+            occasionNotify = p[Keys.OCC_NOTIFY] ?: 0,
+            occasionKinds = p[Keys.OCC_KINDS] ?: 7,
             tasbeehCount = p[Keys.TASBEEH_COUNT] ?: 0,
             tasbeehPreset = p[Keys.TASBEEH_PRESET] ?: 0,
             tasbeehTarget = p[Keys.TASBEEH_TARGET] ?: 33,

@@ -109,6 +109,7 @@ class BootReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.Default).launch {
             try {
                 Adhan.reschedule(app)
+                runCatching { OccasionAlerts.reschedule(app) }
                 WidgetUpdater.updateAll(app)
             } finally {
                 pr.finish()

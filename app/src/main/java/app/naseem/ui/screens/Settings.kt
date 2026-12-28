@@ -117,7 +117,7 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
                 val on = Prayer.entries.count { s.notify and (1 shl it.ordinal) != 0 }
                 MenuRow("Location", place) { page = "loc" }
                 MenuRow("Prayer calculation", "Method, Asr, fine-tune, Hijri date") { page = "calc" }
-                MenuRow("Reminders", if (on == 0) "Off" else "$on of ${Prayer.entries.size} prayers") { page = "remind" }
+                MenuRow("Reminders", (if (on == 0) "Prayers off" else "$on of ${Prayer.entries.size} prayers") + (if (s.occasionNotify and 3 != 0) " · occasions on" else "")) { page = "remind" }
                 MenuRow("Appearance", look) { page = "look" }
                 MenuRow("Recitation", rec) { page = "recite" }
                 MenuRow("About", "Open source, data sources") { page = "about" }
@@ -197,6 +197,30 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
                     Body("For on-the-minute delivery, allow “Alarms & reminders” for this app.", muted = true, size = 12)
                     PillButton("Open alarm permission", filled = false) {
                         runCatching { ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
+                }
+            }
+
+            if (page == "remind") Section("Islamic occasions") {
+                Body("A notification for dates in the Hijri calendar: Eids, births and martyrdoms of the Ahlul Bayt, Laylat al-Qadr and more.", muted = true, size = 13)
+                val modes = s.occasionNotify and 3
+                fun setModes(bit: Int, on: Boolean) {
+                    if (on && Build.VERSION.SDK_INT >= 33 &&
+                        ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    vm.edit { it[Keys.OCC_NOTIFY] = if (on) modes or bit else modes and bit.inv() }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("On the morning (8:00)", color = p.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    app.naseem.ui.NaseemSwitch(s.glassUi, checked = modes and 1 != 0, onCheckedChange = { setModes(1, it) })
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("The evening before (20:00)", color = p.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    app.naseem.ui.NaseemSwitch(s.glassUi, checked = modes and 2 != 0, onCheckedChange = { setModes(2, it) })
+                }
+                Eyebrow("Which occasions")
+                ChipRow {
+                    listOf(1 to "Celebrations", 2 to "Commemorations", 4 to "Other").forEach { (bit, n) ->
+                        Chip(n, s.occasionKinds and bit != 0) { vm.edit { it[Keys.OCC_KINDS] = s.occasionKinds xor bit } }
                     }
                 }
             }

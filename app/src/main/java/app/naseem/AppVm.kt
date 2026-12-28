@@ -12,6 +12,7 @@ import app.naseem.data.SettingsRepo
 import app.naseem.data.UserSettings
 import app.naseem.location.Locator
 import app.naseem.notify.Adhan
+import app.naseem.notify.OccasionAlerts
 import app.naseem.player.AyahPlayer
 import app.naseem.widget.WidgetUpdater
 import kotlinx.coroutines.flow.SharingStarted
@@ -43,10 +44,11 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         // Anything that changes prayer times or how a widget looks reschedules reminders and refreshes widgets.
         viewModelScope.launch {
             repo.flow
-                .map { listOf(it.place, it.method, it.hanafi, it.highLat, it.adjust, it.notify, it.theme, it.accent, it.amoled, it.accentHue, it.use24, it.hijriOffset, it.suhoorDuas, it.iftarDuas) }
+                .map { listOf(it.place, it.method, it.hanafi, it.highLat, it.adjust, it.notify, it.theme, it.accent, it.amoled, it.accentHue, it.use24, it.hijriOffset, it.occasionNotify, it.occasionKinds, it.suhoorDuas, it.iftarDuas) }
                 .distinctUntilChanged()
                 .collect {
                     runCatching { Adhan.reschedule(getApplication()) }
+                    runCatching { OccasionAlerts.reschedule(getApplication()) }
                     runCatching { WidgetUpdater.updateAll(getApplication()) }
                 }
         }

@@ -1,6 +1,13 @@
 package app.naseem.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalContext
+import app.naseem.data.Occasion
+import app.naseem.data.Occasions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,16 +47,25 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun CalendarScreen(s: UserSettings, back: () -> Unit) {
     val p = LocalPalette.current
+    val ctx = LocalContext.current
     val zone = s.place?.zone ?: java.time.ZoneId.systemDefault()
     val today = remember { LocalDate.now(zone) }
     val todayH = remember(today, s.hijriOffset) { Hijri.of(today, s.hijriOffset) }
     var shift by remember { mutableIntStateOf(0) }
+    var picked by remember { mutableStateOf<LocalDate?>(null) }
     // month being shown
     val index = (todayH.year * 12 + (todayH.month - 1)) + shift
     val year = Math.floorDiv(index, 12)
     val month = Math.floorMod(index, 12) + 1
     val first = remember(year, month, s.hijriOffset) { Hijri.toGregorian(year, month, 1, s.hijriOffset) }
     val length = remember(year, month) { Hijri.monthLength(year, month) }
+    // occasions of each day in this month, from the bundled calendar (exact dates 2026-2029, repeating by Hijri date outside that)
+    val monthEvents = remember(year, month, first, s.hijriOffset) {
+        if (first == null) emptyMap() else (1..length).associateWith { d ->
+            val g = first.plusDays((d - 1).toLong())
+            Occasions.on(ctx, g, Hijri.Day(year, month, d))
+        }.filterValues { it.isNotEmpty() }
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = app.naseem.ui.LocalBottomInset.current)) {
         TopBar("Calendar", back)
@@ -80,32 +96,46 @@ fun CalendarScreen(s: UserSettings, back: () -> Unit) {
                             } else {
                                 val g = first.plusDays((day - 1).toLong())
                                 val isToday = g == today
-                                val marked = Hijri.occasion(month, day) != null
+                                val evs = monthEvents[day]
+                                val marked = evs != null
+                                val sel = picked == g
                                 Box(
                                     Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(12.dp))
-                                        .background(if (isToday) p.accent else if (marked) p.surface2 else Color.Transparent),
+                                        .background(if (isToday) p.accent else if (sel || marked) p.surface2 else Color.Transparent)
+                                        .clickable { picked = if (sel) null else g },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text("$day", color = if (isToday) p.onAccent else p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                         Text("${g.dayOfMonth}", color = if (isToday) p.onAccent else p.muted, fontSize = 10.sp)
+                                        if (marked) Box(Modifier.padding(top = 2.dp).size(5.dp).clip(CircleShape).background(if (isToday) p.onAccent else p.accent))
                                     }
                                 }
                             }
                         }
                     }
                 }
-                val events = (1..length).mapNotNull { d -> Hijri.occasion(month, d)?.let { d to it } }
-                if (events.isNotEmpty()) GlassCard(Modifier.fillMaxWidth()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Eyebrow("This month")
-                        events.forEach { (d, name) ->
+                val pk = picked
+                val shown: List<Pair<Int, Occasion>> = if (pk != null) {
+                    val d = (java.time.temporal.ChronoUnit.DAYS.between(first, pk) + 1).toInt()
+                    monthEvents[d].orEmpty().map { d to it }
+                } else monthEvents.flatMap { (d, l) -> l.map { d to it } }
+                if (pk != null && shown.isEmpty()) GlassCard(Modifier.fillMaxWidth()) { Body("Nothing marked on ${pk.format(DateTimeFormatter.ofPattern("EEE d MMM"))}.", muted = true, size = 14) }
+                if (shown.isNotEmpty()) GlassCard(Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Eyebrow(if (pk != null) pk.format(DateTimeFormatter.ofPattern("EEEE d MMMM")) else "This month")
+                        shown.forEach { (d, o) ->
                             val g = first.plusDays((d - 1).toLong())
-                            Body("$d ${Hijri.months[month - 1]} · $name · ${g.format(DateTimeFormatter.ofPattern("EEE d MMM"))}", size = 14)
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(o.title, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Body("$d ${Hijri.months[month - 1]} · ${g.format(DateTimeFormatter.ofPattern("EEE d MMM"))} · " + when (o.kind) { 'B' -> "Celebration"; 'M' -> "Commemoration"; else -> "Event" } + (if (o.approx) " · approximate" else ""), muted = true, size = 12)
+                                if (pk != null && !o.approx && o.about.isNotBlank()) Body(o.about, size = 13)
+                            }
                         }
+                        if (pk == null && shown.any { !it.second.approx }) Body("Tap a day to read about it.", muted = true, size = 12)
                     }
                 }
-                Body("Dates follow the Umm al-Qura calendar. Local moon sighting can differ by a day; adjust it in Settings. Dates of some observances vary between communities.", muted = true, size = 12)
+                Body("Day numbers follow the Umm al-Qura calendar (adjust by a day in Settings). Occasions come from the bundled ShiaCal calendar for 1448–1450 AH (Jun 2026 – May 2029) on its own dates, so one can sit a day off the Hijri number. Outside that range they repeat by Hijri date and are approximate.", muted = true, size = 12)
             }
         }
     }
