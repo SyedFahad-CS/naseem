@@ -34,6 +34,7 @@ import dev.liquiddroid.compose.LiquidPane
 import dev.liquiddroid.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Color
@@ -225,12 +226,19 @@ private fun crescent(c: Offset, r: Float): Path {
 @Composable
 private fun HeroScene(kind: Int, hanafi: Boolean, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
-    val loop = rememberInfiniteTransition(label = "hero")
-    val tw by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart), label = "tw")
-    val shadow by animateFloatAsState(if (hanafi) 2f else 1f, tween(600), label = "shadow")
+    val animations = rememberAnimationsEnabled()
+    val twState: State<Float> = if (animations) {
+        val loop = rememberInfiniteTransition(label = "hero")
+        loop.animateFloat(0f, 1f, infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart), label = "tw")
+    } else remember { mutableStateOf(0f) }
+    val shadowState: State<Float> = if (animations) {
+        animateFloatAsState(if (hanafi) 2f else 1f, tween(600), label = "shadow")
+    } else remember(hanafi) { mutableStateOf(if (hanafi) 2f else 1f) }
     val shape = RoundedCornerShape(28.dp)
     Box(modifier.fillMaxWidth().height(196.dp).clip(shape).background(p.surface)) {
         Canvas(Modifier.fillMaxSize()) {
+            val tw = twState.value
+            val shadow = shadowState.value
             val w = size.width
             val h = size.height
             val d = density
@@ -367,6 +375,7 @@ private fun StepTitle(text: String) {
 fun Onboarding(vm: AppVm, s: UserSettings, finish: () -> Unit) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
+    val animations = rememberAnimationsEnabled()
     var step by rememberSaveable { mutableIntStateOf(0) }
     val last = 5
     val pick = rememberPhotoPicker(vm)
@@ -411,7 +420,8 @@ fun Onboarding(vm: AppVm, s: UserSettings, finish: () -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 24.dp, vertical = 20.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 repeat(last + 1) { i ->
-                    val c by animateColorAsState(if (i <= step) p.accent else p.line, tween(300), label = "seg")
+                    val target = if (i <= step) p.accent else p.line
+                    val c = if (animations) animateColorAsState(target, tween(300), label = "seg").value else target
                     Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(c))
                 }
             }
@@ -423,7 +433,8 @@ fun Onboarding(vm: AppVm, s: UserSettings, finish: () -> Unit) {
                 targetState = step,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 transitionSpec = {
-                    if (targetState > initialState) (slideInHorizontally(tween(320)) { it / 5 } + fadeIn(tween(320))) togetherWith (slideOutHorizontally(tween(220)) { -it / 5 } + fadeOut(tween(160)))
+                    if (!animations) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                    else if (targetState > initialState) (slideInHorizontally(tween(320)) { it / 5 } + fadeIn(tween(320))) togetherWith (slideOutHorizontally(tween(220)) { -it / 5 } + fadeOut(tween(160)))
                     else (slideInHorizontally(tween(320)) { -it / 5 } + fadeIn(tween(320))) togetherWith (slideOutHorizontally(tween(220)) { it / 5 } + fadeOut(tween(160)))
                 },
                 label = "onboarding",

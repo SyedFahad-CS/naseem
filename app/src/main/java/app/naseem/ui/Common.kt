@@ -1,5 +1,6 @@
 package app.naseem.ui
 
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,19 +18,24 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.liquiddroid.compose.GlassSymbol
 import dev.liquiddroid.compose.LiquidIconButton
 import dev.liquiddroid.compose.LiquidButton
@@ -119,17 +125,62 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     )
 }
 
-/** A clock that ticks on each whole second; only composables that read it recompose. */
+/** True only while this composition's lifecycle owner is resumed, so clocks and animations can pause in the background. */
 @Composable
-fun rememberNow(): State<ZonedDateTime> {
+private fun rememberResumed(): State<Boolean> {
+    val owner = LocalLifecycleOwner.current
+    val resumed = remember { mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> resumed.value = true
+                Lifecycle.Event.ON_PAUSE -> resumed.value = false
+                else -> {}
+            }
+        }
+        owner.lifecycle.addObserver(observer)
+        resumed.value = owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    return resumed
+}
+
+@Composable
+private fun rememberClock(periodMs: Long): State<ZonedDateTime> {
     val s = remember { mutableStateOf(ZonedDateTime.now()) }
-    LaunchedEffect(Unit) {
+    val resumed by rememberResumed()
+    LaunchedEffect(resumed, periodMs) {
+        if (!resumed) return@LaunchedEffect
+        s.value = ZonedDateTime.now()
         while (true) {
+            val wait = (periodMs - System.currentTimeMillis() % periodMs).coerceAtLeast(1L)
+            delay(wait)
             s.value = ZonedDateTime.now()
-            delay(1000L - System.currentTimeMillis() % 1000L)
         }
     }
     return s
+}
+
+/**
+ * Minute-granular clock for dates and times; only composables that read it recompose, and it stops while the screen is not resumed.
+ * Use [rememberSecondNow] only inside a visible countdown.
+ */
+@Composable
+fun rememberNow(): State<ZonedDateTime> = rememberClock(60_000L)
+
+/** Whole-second clock for a visible countdown. Stops while the screen is not resumed or the countdown leaves the composition. */
+@Composable
+fun rememberSecondNow(): State<ZonedDateTime> = rememberClock(1_000L)
+
+/** System animation setting, off while the screen is paused, for static sky and onboarding scenes in reduced-motion mode. */
+@Composable
+fun rememberAnimationsEnabled(): Boolean {
+    val ctx = LocalContext.current
+    val resumed by rememberResumed()
+    val systemOn = remember(ctx) {
+        runCatching { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }.getOrDefault(true)
+    }
+    return resumed && systemOn
 }
 
 fun clock(t: ZonedDateTime?, use24: Boolean): String =

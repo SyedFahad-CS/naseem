@@ -60,6 +60,7 @@ import app.naseem.ui.clock
 import app.naseem.ui.countdown
 import app.naseem.ui.dayPart
 import app.naseem.ui.rememberNow
+import app.naseem.ui.rememberSecondNow
 import app.naseem.ui.salam
 import dev.liquiddroid.compose.LiquidPane
 import java.time.DayOfWeek
@@ -110,7 +111,7 @@ fun HomeScreen(vm: AppVm, s: UserSettings, openSub: (String) -> Unit, openSettin
                         captionBottomPadding = paneHeight + 14.dp,
                     )
                     CompactNext(
-                        next, now, s,
+                        next, s,
                         Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp)
                             .onSizeChanged { nextPaneHeight = it.height },
                     )
@@ -176,7 +177,7 @@ private fun SetLocationCard(vm: AppVm, openSettings: () -> Unit) {
 
 /** One slim pane overlapping the foot of the sky: which prayer is next, how long until it, and when. */
 @Composable
-private fun CompactNext(next: NextInfo?, now: State<ZonedDateTime>, s: UserSettings, modifier: Modifier = Modifier) {
+private fun CompactNext(next: NextInfo?, s: UserSettings, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
     if (next == null) {
         LiquidPane(modifier = modifier.fillMaxWidth(), shape = PrayerPaneShape) {
@@ -188,11 +189,9 @@ private fun CompactNext(next: NextInfo?, now: State<ZonedDateTime>, s: UserSetti
         }
         return
     }
-    val local = now.value.withZoneSameInstant(next.at.zone)
-    val remaining = Duration.between(local, next.at).seconds
-    val total = Duration.between(next.prevAt, next.at).seconds.coerceAtLeast(1)
-    val progress = (1f - remaining.toFloat() / total).coerceIn(0f, 1f)
     val friday = next.prayer == Prayer.DHUHR && next.at.dayOfWeek == DayOfWeek.FRIDAY
+    // The visible countdown owns the whole-second clock; its text and bar read it in small child composables.
+    val secondNow = rememberSecondNow()
     LiquidPane(modifier = modifier.fillMaxWidth(), shape = PrayerPaneShape) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -200,14 +199,32 @@ private fun CompactNext(next: NextInfo?, now: State<ZonedDateTime>, s: UserSetti
                     Text("NEXT", color = p.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                     Text(if (friday) "Jumu’ah" else next.prayer.label, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
-                Text("in ${countdown(remaining)}", color = p.accent, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                NextCountdownLine(next, secondNow)
                 Text("  ·  ${clock(next.at, s.use24)}", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(8.dp))
-            Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(p.line)) {
-                Box(Modifier.fillMaxWidth(progress).height(3.dp).background(p.accent))
-            }
+            NextProgressBar(next, secondNow)
         }
+    }
+}
+
+@Composable
+private fun NextCountdownLine(next: NextInfo, now: State<ZonedDateTime>) {
+    val p = LocalPalette.current
+    val local = now.value.withZoneSameInstant(next.at.zone)
+    val remaining = Duration.between(local, next.at).seconds
+    Text("in ${countdown(remaining)}", color = p.accent, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+}
+
+@Composable
+private fun NextProgressBar(next: NextInfo, now: State<ZonedDateTime>) {
+    val p = LocalPalette.current
+    val local = now.value.withZoneSameInstant(next.at.zone)
+    val remaining = Duration.between(local, next.at).seconds
+    val total = Duration.between(next.prevAt, next.at).seconds.coerceAtLeast(1)
+    val progress = (1f - remaining.toFloat() / total).coerceIn(0f, 1f)
+    Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(p.line)) {
+        Box(Modifier.fillMaxWidth(progress).height(3.dp).background(p.accent))
     }
 }
 
@@ -265,13 +282,20 @@ private fun FastingMini(s: UserSettings, now: State<ZonedDateTime>, open: () -> 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column { Eyebrow("Suhoor ends"); Text(clock(fajr, s.use24), color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
                 if (target != null) {
-                    val secs by remember(target.second) { derivedStateOf { Duration.between(now.value, target.second).seconds } }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) { Eyebrow(target.first); Text(countdown(secs), color = p.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) { Eyebrow(target.first); FastingMiniCountdown(target.second) }
                 }
                 Column(horizontalAlignment = Alignment.End) { Eyebrow("Iftar"); Text(clock(maghrib, s.use24), color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
             }
         }
     }
+}
+
+@Composable
+private fun FastingMiniCountdown(target: ZonedDateTime) {
+    val p = LocalPalette.current
+    val now = rememberSecondNow()
+    val secs = Duration.between(now.value, target).seconds
+    Text(countdown(secs), color = p.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
 }
 
 @Composable

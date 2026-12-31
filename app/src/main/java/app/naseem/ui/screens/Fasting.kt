@@ -44,6 +44,7 @@ import dev.liquiddroid.compose.LiquidPane
 import app.naseem.ui.clock
 import app.naseem.ui.countdown
 import app.naseem.ui.rememberNow
+import app.naseem.ui.rememberSecondNow
 import java.time.Duration
 
 /** Suhoor (ends at Fajr) and Iftar (Maghrib) for today, a live countdown, and the duas you pick. */
@@ -82,9 +83,8 @@ fun FastingScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
                             else -> null
                         }
                         if (target != null) {
-                            val secs by remember(target.second) { derivedStateOf { Duration.between(now.value, target.second).seconds } }
                             Eyebrow(target.first)
-                            Text(countdown(secs), color = p.text, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+                            FastingScreenCountdown(target.second)
                         } else {
                             Body("Today's fast has ended. May Allah accept it.", muted = true)
                         }
@@ -101,6 +101,14 @@ fun FastingScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
             item { Body("The duas marked “On widget” appear on the Suhoor & Iftar widget. Each shows its source and grade.", muted = true, size = 12) }
         }
     }
+}
+
+@Composable
+private fun FastingScreenCountdown(target: java.time.ZonedDateTime) {
+    val p = LocalPalette.current
+    val now = rememberSecondNow()
+    val secs = Duration.between(now.value, target).seconds
+    Text(countdown(secs), color = p.text, fontSize = 40.sp, fontWeight = FontWeight.Bold)
 }
 
 @Composable
