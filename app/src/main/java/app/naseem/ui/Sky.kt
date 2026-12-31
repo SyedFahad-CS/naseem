@@ -9,10 +9,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +42,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.naseem.core.Prayer
@@ -221,7 +220,13 @@ fun SkyCanvas(state: SkyState, modifier: Modifier = Modifier) {
 
 /** A card with the live sky behind a short caption; sits on Home. */
 @Composable
-fun LiveSkyCard(s: UserSettings, now: State<ZonedDateTime>, modifier: Modifier = Modifier) {
+fun LiveSkyCard(
+    s: UserSettings,
+    now: State<ZonedDateTime>,
+    modifier: Modifier = Modifier,
+    height: Dp = 224.dp,
+    captionBottomPadding: Dp = 17.dp,
+) {
     val place = s.place ?: return
     val date by remember(place) { derivedStateOf { now.value.withZoneSameInstant(place.zone).toLocalDate() } }
     val times = remember(date, place, s.config) { PrayerEngine.schedule(date, place, s.config) }
@@ -229,7 +234,7 @@ fun LiveSkyCard(s: UserSettings, now: State<ZonedDateTime>, modifier: Modifier =
     val minute by remember { derivedStateOf { now.value.toEpochSecond() / 60 } }
     val state = remember(minute, times) { skyState(now.value.withZoneSameInstant(place.zone), times) }
     val shape = RoundedCornerShape(24.dp)
-    Box(modifier.fillMaxWidth().height(224.dp).clip(shape).border(BorderStroke(1.dp, Color(0x24FFFFFF)), shape)) {
+    Box(modifier.fillMaxWidth().height(height).clip(shape)) {
         SkyCanvas(state, Modifier.fillMaxSize())
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 15.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -238,7 +243,7 @@ fun LiveSkyCard(s: UserSettings, now: State<ZonedDateTime>, modifier: Modifier =
             }
             Text(state.phase.label, color = Color(0xFFBECDC2), fontSize = 10.sp, letterSpacing = .6.sp)
         }
-        Column(Modifier.align(Alignment.BottomStart).padding(start = 17.dp, end = 17.dp, bottom = 17.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 17.dp, end = 17.dp, bottom = captionBottomPadding), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(state.phase.eyebrow, color = Color(0xFFAAC9B2), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             Text(state.phase.title, color = Color(0xFFF1F6F2), fontSize = 21.sp, fontWeight = FontWeight.Bold, lineHeight = 24.sp)
             Text(state.phase.subtitle, color = Color(0xFFC1CDC4), fontSize = 11.sp)

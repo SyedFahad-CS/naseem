@@ -31,6 +31,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,6 +62,7 @@ import dev.liquiddroid.compose.GlassSettings
 import dev.liquiddroid.compose.LiquidDock
 import dev.liquiddroid.compose.LiquidDockItem
 import dev.liquiddroid.compose.LiquidDroidApp
+import dev.liquiddroid.compose.LiquidGlassHost
 import dev.liquiddroid.compose.LiquidScaffold
 import dev.liquiddroid.liquid.GlassAppearance
 import io.github.neoruaa.glasmio.icons.SfSymbol
@@ -117,10 +121,18 @@ fun Root(vm: AppVm = viewModel()) {
                 resetKey = (sub ?: "") + "|" + tab,
             )
 
-            Box(Modifier.fillMaxSize()) {
+            LiquidGlassHost(
+                modifier = Modifier.fillMaxSize(),
+                settings = GlassSettings(appearance = appearance, haptics = st.haptics),
+                backdrop = {
+                    val top = lerp(p.bg, p.accent, if (p.dark) 0.12f else 0.10f)
+                    val bottom = lerp(p.bg, p.accent, if (p.dark) 0.04f else 0.05f)
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(top, p.bg, bottom))))
+                },
+            ) {
                 LiquidScaffold(
                     modifier = Modifier.fillMaxSize().imePadding().nestedScroll(collapse.connection),
-                    containerColor = p.bg,
+                    containerColor = Color.Transparent,
                     bottomBar = {
                         Column(Modifier.fillMaxWidth()) {
                             if (player.active) {

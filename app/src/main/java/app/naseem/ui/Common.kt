@@ -34,9 +34,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.liquiddroid.compose.GlassSymbol
 import dev.liquiddroid.compose.LiquidIconButton
-import dev.liquiddroid.compose.material3.Button as LiquidMaterialButton
+import dev.liquiddroid.compose.LiquidButton
 import dev.liquiddroid.compose.material3.FilterChip as LiquidFilterChip
-import dev.liquiddroid.compose.material3.OutlinedButton as LiquidOutlinedButton
+import dev.liquiddroid.liquid.ButtonStyle
 import kotlinx.coroutines.delay
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -88,8 +88,12 @@ fun PillButton(text: String, modifier: Modifier = Modifier, filled: Boolean = tr
     val content: @Composable RowScope.() -> Unit = {
         Text(text, color = if (filled) p.onAccent else p.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
     }
-    if (filled) LiquidMaterialButton(onClick = onClick, modifier = modifier, content = content)
-    else LiquidOutlinedButton(onClick = onClick, modifier = modifier, content = content)
+    LiquidButton(
+        onClick = onClick,
+        modifier = modifier,
+        style = if (filled) ButtonStyle.Prominent else ButtonStyle.Regular,
+        content = content,
+    )
 }
 
 @Composable
