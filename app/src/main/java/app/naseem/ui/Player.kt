@@ -64,8 +64,6 @@ import dev.liquiddroid.compose.LiquidIconButton
 import dev.liquiddroid.compose.LiquidPane
 import dev.liquiddroid.compose.LiquidSlider
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlin.math.roundToInt
 
 internal fun AyahPlayer.fraction(): Float = if (!active || durationMs <= 0) 0f else (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
@@ -135,34 +133,35 @@ fun MiniPlayer(
                 )
             }
             // overall progress through the surah
-            val f = player.fraction()
-            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp).height(2.dp).clip(CircleShape).background(p.line)) {
-                Box(Modifier.fillMaxWidth(f.coerceIn(0f, 1f)).height(2.dp).background(p.text))
-            }
+            MiniPlayerProgress(player, Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp))
         }
     }
 }
 
-/** Whether a reciter has per-word timings for a surah, looked up lazily (a few at a time) and remembered for the session. */
+@Composable
+private fun MiniPlayerProgress(player: AyahPlayer, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    val f = player.fraction()
+    Box(modifier.height(2.dp).clip(CircleShape).background(p.line)) {
+        Box(Modifier.fillMaxWidth(f.coerceIn(0f, 1f)).height(2.dp).background(p.text))
+    }
+}
+
+/** Whether a reciter has per-word timings for a surah, looked up lazily for the selected reciter and remembered for the session. */
 private object WordTimingCache {
     private val known = HashMap<String, Boolean>()
-    private val gate = Semaphore(3)
 
     fun peek(reciterId: String, surah: Int): Boolean? = known["$reciterId:$surah"]
 
     suspend fun has(reciterId: String, surah: Int): Boolean {
         val key = "$reciterId:$surah"
         known[key]?.let { return it }
-        return gate.withPermit {
-            known[key] ?: run {
-                val ok = try {
-                    val r = Reciters.recitation(reciterId, surah)
-                    r.verses.any { v -> v.wordAt(v.to) > 0 || v.wordAt(v.from + 1) > 0 }
-                } catch (e: Exception) { false }
-                known[key] = ok
-                ok
-            }
-        }
+        val ok = try {
+            val r = Reciters.recitation(reciterId, surah)
+            r.verses.any { v -> v.wordAt(v.to) > 0 || v.wordAt(v.from + 1) > 0 }
+        } catch (e: Exception) { false }
+        known[key] = ok
+        return ok
     }
 }
 
@@ -172,14 +171,19 @@ private fun initials(name: String): String {
 }
 
 /**
- * Searchable list of every reciter Quran.com offers, each with an initials avatar. When [surah] is given, a tag says whether that reciter
- * has word-by-word timings for it ("Word by word") or only verse timings ("Verse by verse"); it is looked up as the row scrolls into view.
+ * Searchable list of every reciter Quran.com offers, each with an initials avatar. When [surah] is given, the selected reciter gets a tag
+ * saying whether it has word-by-word timings for that surah ("Word by word") or only verse timings ("Verse by verse"). Only the selected
+ * reciter is checked, so opening the list never fires a request per visible row.
  */
 @Composable
 fun ReciterDialog(list: List<Reciter>, selectedId: String, onPick: (Reciter) -> Unit, surah: Int = 0, onDismiss: () -> Unit) {
     val p = LocalPalette.current
     var q by remember { mutableStateOf("") }
     val shown = remember(list, q) { if (q.isBlank()) list else list.filter { it.name.contains(q.trim(), ignoreCase = true) } }
+    var selectedHasTimings by remember(selectedId, surah) { mutableStateOf(if (surah > 0) WordTimingCache.peek(selectedId, surah) else null) }
+    LaunchedEffect(selectedId, surah) {
+        if (surah > 0 && selectedHasTimings == null) selectedHasTimings = WordTimingCache.has(selectedId, surah)
+    }
     Dialog(onDismissRequest = onDismiss) {
         Column(Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Reciter", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -191,8 +195,6 @@ fun ReciterDialog(list: List<Reciter>, selectedId: String, onPick: (Reciter) -> 
             LazyColumn(Modifier.height(380.dp)) {
                 items(shown, key = { it.id }) { r ->
                     val on = r.id == selectedId
-                    var tag by remember(r.id, surah) { mutableStateOf(if (surah > 0) WordTimingCache.peek(r.id, surah) else null) }
-                    LaunchedEffect(r.id, surah) { if (surah > 0 && tag == null) tag = WordTimingCache.has(r.id, surah) }
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onPick(r); onDismiss() }.padding(horizontal = 8.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -202,8 +204,8 @@ fun ReciterDialog(list: List<Reciter>, selectedId: String, onPick: (Reciter) -> 
                         }
                         Column(Modifier.weight(1f)) {
                             Text(r.name, color = if (on) p.accent else p.text, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
-                            if (surah > 0) {
-                                val t = tag
+                            if (surah > 0 && on) {
+                                val t = selectedHasTimings
                                 Text(
                                     if (t == null) "Checking timings…" else if (t) "Word by word" else "Verse by verse",
                                     color = if (t == true) p.accent else p.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
@@ -280,6 +282,29 @@ private fun AmbientDialog(onDismiss: () -> Unit) {
     }
 }
 
+/** Only this composable reads the 10 Hz playback position, so the rest of the full player is not recomposed every tick. */
+@Composable
+private fun FullPlayerProgress(player: AyahPlayer, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    var seekDrag by remember { mutableStateOf<Float?>(null) }
+    Column(modifier.fillMaxWidth()) {
+        LiquidSlider(
+            value = seekDrag ?: player.fraction(),
+            onValueChange = { seekDrag = it },
+            valueRange = 0f..1f,
+            modifier = Modifier.fillMaxWidth(),
+            onValueChangeFinished = {
+                seekDrag?.let { player.seekToFraction(it) }
+                seekDrag = null
+            },
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(mmss(player.positionMs), color = p.muted, fontSize = 11.sp)
+            Text("-" + mmss((player.durationMs - player.positionMs).coerceAtLeast(0)), color = p.muted, fontSize = 11.sp)
+        }
+    }
+}
+
 /**
  * Full-screen player: a close handle and title on top, the artwork area (here the recited ayah itself, with the current word lit) or
  * the lyrics list, the title block, the LiquidDroid seek bar with times, glass transport buttons, then reciter, queue, lyrics,
@@ -303,7 +328,6 @@ fun FullPlayer(
     var showQueue by remember { mutableStateOf(false) }
     var showAmbient by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
-    var seekDrag by remember { mutableStateOf<Float?>(null) }
     var words by remember { mutableStateOf<List<Pair<Int, String>>?>(null) }
     var ayahText by remember { mutableStateOf("") }
     var verses by remember { mutableStateOf<List<Pair<Int, String>>>(emptyList()) }
@@ -393,20 +417,7 @@ fun FullPlayer(
             )
             Text(player.reciter.name, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp), textAlign = TextAlign.Center)
             Spacer(Modifier.height(10.dp))
-            LiquidSlider(
-                value = seekDrag ?: player.fraction(),
-                onValueChange = { seekDrag = it },
-                valueRange = 0f..1f,
-                modifier = Modifier.fillMaxWidth(),
-                onValueChangeFinished = {
-                    seekDrag?.let { player.seekToFraction(it) }
-                    seekDrag = null
-                },
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(mmss(player.positionMs), color = p.muted, fontSize = 11.sp)
-                Text("-" + mmss((player.durationMs - player.positionMs).coerceAtLeast(0)), color = p.muted, fontSize = 11.sp)
-            }
+            FullPlayerProgress(player)
             Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(26.dp)) {
                 LiquidIconButton(
                     symbol = GlassSymbol.PreviousTrack,

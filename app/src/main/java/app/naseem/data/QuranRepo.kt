@@ -205,9 +205,33 @@ object Reciters {
     val default = Reciter("7", "Mishari Rashid al-`Afasy")
     private val memory = HashMap<String, Recitation>()
     private val wordMemory = HashMap<String, List<Pair<Int, String>>>()
+    private var cacheDir: File? = null
+
+    /** Points the timing cache at the app's files directory; safe to call more than once. */
+    fun init(ctx: Context) {
+        cacheDir = File(ctx.applicationContext.filesDir, "recitations").apply { mkdirs() }
+    }
+
+    private fun timingFile(reciterId: String, surah: Int): File? {
+        val dir = cacheDir ?: return null
+        val safeId = reciterId.replace(Regex("[^A-Za-z0-9_-]"), "_")
+        return File(dir, "timings_${safeId}_$surah.json")
+    }
+
+    private fun writeTimingCache(file: File, body: String) {
+        runCatching {
+            val tmp = File(file.parentFile, file.name + ".tmp")
+            tmp.writeText(body)
+            if (!tmp.renameTo(file)) {
+                file.writeText(body)
+                tmp.delete()
+            }
+        }
+    }
 
     /** The reciter list, cached for a week; falls back to the default if offline the first time. */
     suspend fun list(ctx: Context): List<Reciter> = withContext(Dispatchers.IO) {
+        init(ctx)
         val f = File(ctx.filesDir, "reciters.json")
         val fresh = f.exists() && System.currentTimeMillis() - f.lastModified() < 7L * 86_400_000L
         val text = if (fresh) f.readText() else runCatching { Http.get("$API/resources/chapter_reciters?language=en").also { f.writeText(it) } }.getOrNull() ?: f.takeIf { it.exists() }?.readText()
@@ -222,11 +246,21 @@ object Reciters {
         if (out.none { it.id == default.id }) listOf(default) + out else out
     }
 
-    /** Full-surah audio with verse and word timings. Throws if the network fails; an empty verse list means that reciter has no timings. */
+    /** Full-surah audio with verse and word timings. Throws if the network fails and nothing is cached; an empty verse list means that reciter has no timings. */
     suspend fun recitation(reciterId: String, surah: Int): Recitation = withContext(Dispatchers.IO) {
         val key = "$reciterId:$surah"
         memory[key]?.let { return@withContext it }
-        val f = JSONObject(Http.get("$API/chapter_recitations/$reciterId/$surah?segments=true")).getJSONObject("audio_file")
+        val cache = timingFile(reciterId, surah)
+        val cached = cache?.takeIf { it.exists() && it.length() > 0 }?.let { file ->
+            runCatching { JSONObject(file.readText()) }.getOrNull()?.takeIf { it.optJSONObject("audio_file") != null }
+        }
+        val root = cached ?: run {
+            val body = Http.get("$API/chapter_recitations/$reciterId/$surah?segments=true")
+            val obj = JSONObject(body)
+            if (obj.optJSONObject("audio_file") != null) cache?.let { writeTimingCache(it, body) }
+            obj
+        }
+        val f = root.optJSONObject("audio_file") ?: throw java.io.IOException("Recitation unavailable")
         var url = f.optString("audio_url")
         if (url.isNotBlank() && !url.startsWith("http")) url = if (url.startsWith("//")) "https:$url" else "https://verses.quran.com/${url.trimStart('/')}"
         val stamps = f.optJSONArray("timestamps") ?: f.optJSONArray("verse_timings") ?: org.json.JSONArray()
@@ -243,7 +277,7 @@ object Reciters {
             val to = t.optInt("timestamp_to", segs.maxOfOrNull { it[2] } ?: from)
             VerseTiming(ayah, from, to, segs)
         }.sortedBy { it.from }
-        Recitation(url, verses).also { if (url.isNotBlank() && verses.isNotEmpty()) memory[key] = it }
+        Recitation(url, verses).also { if (url.isNotBlank()) memory[key] = it }
     }
 
     /** The words of one ayah (Uthmani, numbered as in the timings), so the recited word can be highlighted. Null if it can't be fetched. */

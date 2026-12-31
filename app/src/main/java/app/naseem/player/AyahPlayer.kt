@@ -78,7 +78,7 @@ class AyahPlayer {
     /** True from the moment a seek is requested until the player confirms it; the clock is not trusted in between (it still reads the old spot). */
     private var seeking = false
     private var pendingStart = false
-    private val seekGuard = Runnable { seeking = false }
+    private val seekGuard = Runnable { seeking = false; startTick() }
     private var wordMp: MediaPlayer? = null
     private val wordStop = Runnable { try { wordMp?.pause() } catch (_: Exception) {}; clearTap() }
     /** The word last tapped (while its clip is sounding); the screens light it in a colour apart from the recitation highlight. */
@@ -87,23 +87,34 @@ class AyahPlayer {
     var tapPos by mutableIntStateOf(0)
     private var tapToken = 0
     private fun clearTap() { tapSurah = 0; tapAyah = 0; tapPos = 0 }
+    private fun tickEnabled(): Boolean = active && !paused && !loading && !seeking && mp != null
+    private fun stopTick() { handler.removeCallbacks(tick) }
+    private fun startTick() {
+        if (!tickEnabled()) return
+        handler.removeCallbacks(tick)
+        handler.post(tick)
+    }
+    private fun refreshPosition() {
+        val m = mp ?: return
+        if (loading || seeking) return
+        try {
+            val pos = m.currentPosition
+            positionMs = pos
+            sync(pos)
+        } catch (_: Exception) {}
+    }
     private val tick = object : Runnable {
         override fun run() {
-            val m = mp
-            if (m != null && !loading && !paused && !seeking) {
-                try {
-                    val pos = m.currentPosition
-                    positionMs = pos
-                    sync(pos)
-                } catch (_: Exception) {}
-            }
-            if (active) handler.postDelayed(this, 100)
+            if (!tickEnabled()) return
+            refreshPosition()
+            if (tickEnabled()) handler.postDelayed(this, 100)
         }
     }
     private val sleepStop = Runnable { stop() }
 
     private fun seekExact(m: MediaPlayer, ms: Int) {
         seeking = true
+        stopTick()
         handler.removeCallbacks(seekGuard); handler.postDelayed(seekGuard, 3000)
         m.seekTo(ms.toLong(), MediaPlayer.SEEK_CLOSEST)
     }
@@ -122,7 +133,7 @@ class AyahPlayer {
         this.surah = surah; this.surahName = surahName; this.total = total; this.reciter = reciter
         error = null
         current = ayah.coerceIn(1, total.coerceAtLeast(1)); word = 0; loading = true; paused = false; positionMs = 0; durationMs = 0
-        handler.removeCallbacks(tick); handler.post(tick)
+        stopTick()
         val target = current
         job = scope.launch {
             val r = try { Reciters.recitation(reciter.id, surah) } catch (e: Exception) { null }
@@ -138,14 +149,16 @@ class AyahPlayer {
                     loading = false; durationMs = it.duration.coerceAtLeast(0)
                     val start = r.verses.firstOrNull { v -> v.ayah == target }?.from ?: 0
                     // start only once the seek has landed, otherwise the first moments play (and show) the wrong ayah
-                    if (start > 0) { pendingStart = true; seekExact(it, start) } else it.start()
+                    if (start > 0) { pendingStart = true; seekExact(it, start) } else { it.start(); startTick() }
                 }
                 m.setOnSeekCompleteListener {
                     seeking = false; handler.removeCallbacks(seekGuard)
                     if (pendingStart) { pendingStart = false; it.start() }
                     try { val pos = it.currentPosition; positionMs = pos; sync(pos) } catch (_: Exception) {}
+                    startTick()
                 }
                 m.setOnCompletionListener {
+                    stopTick()
                     // after the last ayah, carry on with the next surah in the same voice (nothing after Surah 114)
                     val n = this@AyahPlayer.surah + 1
                     val info = if (n <= 114) surahInfo?.invoke(n) else null
@@ -170,7 +183,15 @@ class AyahPlayer {
     fun toggle() {
         val m = mp ?: return
         if (loading) return
-        try { if (paused) { m.start(); paused = false } else { m.pause(); paused = true } } catch (_: Exception) {}
+        try {
+            if (paused) {
+                m.start(); paused = false
+                refreshPosition(); startTick()
+            } else {
+                m.pause(); paused = true
+                stopTick(); refreshPosition()
+            }
+        } catch (_: Exception) {}
     }
 
     /** Seeks anywhere in the surah; [fraction] is 0..1 of the whole recording. */
@@ -287,7 +308,7 @@ class AyahPlayer {
     }
 
     fun stop(keepError: Boolean = false) {
-        handler.removeCallbacks(tick); handler.removeCallbacks(sleepStop)
+        stopTick(); handler.removeCallbacks(sleepStop)
         stopAudio(); releaseWord(); clearTap(); rec = null
         seeking = false; pendingStart = false; handler.removeCallbacks(seekGuard)
         Ambient.stopAll()
