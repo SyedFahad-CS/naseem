@@ -30,7 +30,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Switch
+import dev.liquiddroid.compose.GlassSymbol
+import dev.liquiddroid.compose.LiquidIconButton
+import dev.liquiddroid.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -147,13 +149,13 @@ fun BrandHeader(s: UserSettings, vm: AppVm, onProfile: () -> Unit, modifier: Mod
             }
             Text("NASEEM", color = p.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
         }
-        Box(
-            Modifier.align(Alignment.CenterEnd).size(40.dp).clip(CircleShape).border(BorderStroke(1.dp, p.line), CircleShape)
-                .clickable { vm.edit { it[Keys.THEME] = if (p.dark) 2 else 1 } },
-            contentAlignment = Alignment.Center,
-        ) {
-            androidx.compose.material3.Icon(if (p.dark) androidx.compose.material.icons.Icons.Rounded.LightMode else androidx.compose.material.icons.Icons.Rounded.DarkMode, if (p.dark) "Switch to light theme" else "Switch to dark theme", tint = p.text, modifier = Modifier.size(20.dp))
-        }
+        LiquidIconButton(
+            symbol = GlassSymbol.Vector(if (p.dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode),
+            contentDescription = if (p.dark) "Switch to light theme" else "Switch to dark theme",
+            modifier = Modifier.align(Alignment.CenterEnd),
+            size = 40.dp,
+            onClick = { vm.edit { it[Keys.THEME] = if (p.dark) 2 else 1 } },
+        )
     }
 }
 

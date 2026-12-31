@@ -35,8 +35,8 @@ private fun accentColor(index: Int, dark: Boolean, hue: Int): Color = when (inde
 }
 
 /**
- * [amoled] swaps the graphite dark surfaces for true black (dark mode only) so OLED pixels switch off. [hue] is the custom accent's hue,
- * the same single-number idea LastWave uses for its accent (it derives a whole scheme from one hue; here the hue picks one accent colour).
+ * [amoled] swaps the graphite dark surfaces for true black (dark mode only) so OLED pixels switch off. [hue] is the custom accent's hue;
+ * the app derives one accent colour from that single number.
  */
 fun palette(dark: Boolean, accentIndex: Int, amoled: Boolean = false, hue: Int = 160): Palette {
     val accent = accentColor(accentIndex, dark, hue)

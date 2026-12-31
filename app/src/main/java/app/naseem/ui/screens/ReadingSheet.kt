@@ -11,15 +11,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Switch
+import dev.liquiddroid.compose.material3.ModalBottomSheet
+import dev.liquiddroid.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -102,7 +101,7 @@ fun ReadingSheet(vm: AppVm, s: UserSettings, repo: QuranRepo, onEdition: ((Musha
     fun setEdition(m: Mushaf) { MushafPrefs.setEdition(ctx, m); if (onEdition != null && m != ed) onEdition(m) else changed() }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = p.surface, contentColor = p.text) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
+        Column(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth()) {
                 listOf("Arabic", "Translation", "Word by word").forEachIndexed { i, t ->
                     Column(Modifier.weight(1f).clickable { tab = i }.padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {

@@ -27,12 +27,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
+import dev.liquiddroid.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -136,7 +132,6 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
                     placeholder = { Text("Search any city in the world") },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { search() }),
-                    colors = TextFieldDefaults.colors(focusedContainerColor = p.surface2, unfocusedContainerColor = p.surface2, focusedTextColor = p.text, unfocusedTextColor = p.text, focusedIndicatorColor = p.accent, unfocusedIndicatorColor = p.line),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 PillButton("Search", filled = false) { search() }
@@ -254,7 +249,7 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Liquid glass controls", color = p.text, fontWeight = FontWeight.Bold)
-                        Body("Glass thumbs on switches and the hue slider. Off uses the standard controls.", muted = true, size = 12)
+                        Body("LiquidDroid glass on switches and the hue slider. Off uses the standard controls.", muted = true, size = 12)
                     }
                     app.naseem.ui.NaseemSwitch(s.glassUi, checked = s.glassUi, onCheckedChange = { v -> vm.edit { it[Keys.GLASS_UI] = v } })
                 }
@@ -284,13 +279,12 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
             }
 
             if (page == "about") Section("About") {
-                Body("Naseem is free and open source, and not for sale. Prayer times are computed on your device by a Rust core (no internet needed). The internet is used only to search cities (Open-Meteo), and to fetch Quran text (alquran.cloud) and recitation audio and timings (Quran.com). The player and wavy seek bar are adapted from LastWave (GPL-3.0).", size = 13)
+                Body("Naseem is free and open source, and not for sale. Prayer times are computed on your device by a Rust core (no internet needed). The internet is used only to search cities (Open-Meteo), and to fetch Quran text (alquran.cloud) and recitation audio and timings (Quran.com).", size = 13)
                 Body("Prayer times are a calculation, not a ruling. Check them against your local authority.", muted = true, size = 12)
             }
             if (page == "about") Section("Credits") {
                 Body("Built with love by Mir Midhat ul Ahad.", size = 14)
-                Body("Player, wavy seek bar and app chrome: LastWave by Clash Projects (GPL-3.0).", size = 13)
-                Body("Liquid glass shader: liquid by FletchMcKee (Apache-2.0).", size = 13)
+                Body("Glass controls, navigation dock and player controls: LiquidDroid by Niladri Hazra (Apache-2.0).", size = 13)
                 Body("Quran text, translations, tafsir, word-by-word, search, recitations and timings: Quran.com and alquran.cloud.", size = 13)
                 Body("Hadith: HadeethEnc. Naseem grew out of the original Naseem web app.", size = 13)
             }

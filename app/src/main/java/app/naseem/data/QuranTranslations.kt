@@ -15,9 +15,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import dev.liquiddroid.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -131,7 +130,6 @@ fun TranslationsPicker(repo: QuranRepo, onDone: () -> Unit) {
             Text("Translation text size", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Slider(
                 value = size, onValueChange = { v -> size = v; QuranTranslations.setSize(ctx, v) }, valueRange = 0.85f..1.3f,
-                colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.line),
             )
             PillButton("Done") { QuranTranslations.set(ctx, chosen); onDone() }
         }

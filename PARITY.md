@@ -10,7 +10,7 @@ Source of this list: the old web app's own changelog and docs (`CHANGELOG.md`, `
   bookmarks (ayahs and pages), flat solid cards
 - Onboarding (welcome, name and photo, notifications, location, Asr school and theme), Profile tab with picture, name and greeting
 - Settings: theme, AMOLED black, accent presets plus a custom hue, 24-hour clock, reminders, method, fine-tuning
-- Home-screen widgets, LastWave-style liquid-glass navigation, mini-player and collapse
+- Home-screen widgets, LiquidDroid glass navigation dock, mini-player and collapse
 
 ## Not ported yet
 - Quran memory / hifz (add ayahs, hide-text mode, 1/3/7/14/30/60-day review)
@@ -18,4 +18,4 @@ Source of this list: the old web app's own changelog and docs (`CHANGELOG.md`, `
 - Indo-Pak / 15-line / 16-line Mushaf editions (the web app needs a Quran Foundation worker with credentials)
 - Hadith Library, Zakat calculator, Salah habit tracker (daily completion, 7-day summary, Tahajjud window)
 - Widget Studio (custom widgets), glance/dua feed updates from the public JSON feeds, backup and restore, ambient sounds, adhan audio
-- Wavy waveform seek bar in the full player (the Kotlin player seeks by ayah)
+- Waveform seek bar in the full player (the Kotlin player seeks by ayah with a LiquidDroid slider)

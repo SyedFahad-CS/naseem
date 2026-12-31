@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,6 +32,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.liquiddroid.compose.GlassSymbol
+import dev.liquiddroid.compose.LiquidIconButton
+import dev.liquiddroid.compose.material3.Button as LiquidMaterialButton
+import dev.liquiddroid.compose.material3.FilterChip as LiquidFilterChip
+import dev.liquiddroid.compose.material3.OutlinedButton as LiquidOutlinedButton
 import kotlinx.coroutines.delay
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -44,8 +50,8 @@ val CardShape = RoundedCornerShape(22.dp)
 val LocalBottomInset = androidx.compose.runtime.staticCompositionLocalOf { 0.dp }
 
 /**
- * The standard card: a solid surface with a hairline edge that gets slightly stronger when the card can be pressed. No sheen, no corner light, no
- * gradient, so it reads the same on LCD and AMOLED and costs nothing to draw. (Liquid glass is kept for the floating navigation and player only.)
+ * The standard card: a solid surface with a hairline edge that gets slightly stronger when the card can be pressed. Cards and list rows stay
+ * solid so scrolling stays fast; LiquidDroid glass is used for controls, bars and the floating navigation/player chrome.
  */
 @Composable
 fun GlassCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, padding: PaddingValues = PaddingValues(16.dp), content: @Composable () -> Unit) {
@@ -79,27 +85,23 @@ fun Body(text: String, modifier: Modifier = Modifier, muted: Boolean = false, si
 @Composable
 fun PillButton(text: String, modifier: Modifier = Modifier, filled: Boolean = true, onClick: () -> Unit) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(50)
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .background(if (filled) p.accent else Color.Transparent)
-            .border(BorderStroke(1.dp, if (filled) p.accent else p.line), shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
+    val content: @Composable RowScope.() -> Unit = {
         Text(text, color = if (filled) p.onAccent else p.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
     }
+    if (filled) LiquidMaterialButton(onClick = onClick, modifier = modifier, content = content)
+    else LiquidOutlinedButton(onClick = onClick, modifier = modifier, content = content)
 }
 
 @Composable
 fun TopBar(title: String, onBack: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (onBack != null) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(50)).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = LocalPalette.current.text)
-            }
+            LiquidIconButton(
+                symbol = GlassSymbol.Back,
+                contentDescription = "Back",
+                size = 40.dp,
+                onClick = onBack,
+            )
         }
         Heading(title)
     }
@@ -108,12 +110,11 @@ fun TopBar(title: String, onBack: (() -> Unit)?) {
 @Composable
 fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(50)
-    Box(
-        Modifier.clip(shape).background(if (selected) p.accent else Color.Transparent)
-            .border(BorderStroke(1.dp, if (selected) p.accent else p.line), shape)
-            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
-    ) { Text(text, color = if (selected) p.onAccent else p.text, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+    LiquidFilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(text, color = if (selected) p.onAccent else p.text, fontSize = 13.sp, fontWeight = FontWeight.Bold) },
+    )
 }
 
 /** A clock that ticks on each whole second; only composables that read it recompose. */
