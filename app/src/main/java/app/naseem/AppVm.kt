@@ -23,8 +23,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class AppVm(app: Application) : AndroidViewModel(app) {
     val repo = SettingsRepo(app)
@@ -37,6 +38,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
 
     /** Completes once the first window has been drawn, so startup work can wait for it. */
     private val firstFrame = kotlinx.coroutines.CompletableDeferred<Unit>()
+    private val widgetRefresh = Channel<Unit>(Channel.CONFLATED)
     private var recitersJob: kotlinx.coroutines.Job? = null
 
     fun onFirstFrame() { firstFrame.complete(Unit) }
@@ -67,9 +69,19 @@ class AppVm(app: Application) : AndroidViewModel(app) {
             val q = runCatching { Content.parseQuotes(Content.quotesJson(app)) }.getOrNull()
             if (q != null) quotes.value = q
         }
+        // Single coalesced widget refresh loop: avoids duplicate startup renders and stays off the main thread.
+        viewModelScope.launch(Dispatchers.IO) {
+            firstFrame.await()
+            for (unit in widgetRefresh) {
+                delay(50)
+                widgetRefresh.tryReceive()
+                val app = getApplication<Application>()
+                runCatching { WidgetUpdater.updateAll(app) }
+            }
+        }
         // Prayer/reminder settings reschedule alarms and refresh widgets. Appearance and widget-only settings refresh
         // widgets without touching alarms. Everything else is ignored here.
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repo.flow
                 .map {
                     PrayerKeys(
@@ -87,14 +99,13 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                 .distinctUntilChanged()
                 .collect {
                     val app = getApplication<Application>()
+                    firstFrame.await()
                     runCatching { Adhan.reschedule(app) }
                     runCatching { OccasionAlerts.reschedule(app) }
-                    // Widgets are drawn lazily on their own thread, but not before the app's first frame is up.
-                    firstFrame.await()
-                    withContext(Dispatchers.IO) { runCatching { WidgetUpdater.updateAll(app) } }
+                    widgetRefresh.trySend(Unit)
                 }
         }
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repo.flow
                 .map {
                     WidgetKeys(
@@ -112,9 +123,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                 }
                 .distinctUntilChanged()
                 .collect {
-                    val app = getApplication<Application>()
-                    firstFrame.await()
-                    withContext(Dispatchers.IO) { runCatching { WidgetUpdater.updateAll(app) } }
+                    widgetRefresh.trySend(Unit)
                 }
         }
     }

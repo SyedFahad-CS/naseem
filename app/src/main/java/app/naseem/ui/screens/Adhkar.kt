@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -64,8 +65,10 @@ import app.naseem.ui.AppPane
 import dev.liquiddroid.compose.LiquidSegments
 import dev.liquiddroid.liquid.ButtonStyle
 import dev.liquiddroid.compose.GlassButtonSize
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /** Per-day progress for every routine, kept in SharedPreferences. No streaks: it only remembers where you are today. */
@@ -130,7 +133,10 @@ private fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> U
 /** One tab for remembrance: guided Adhkar routines and a free Tasbeeh counter. */
 @Composable
 fun AdhkarScreen(haptics: Boolean = true) {
-    val groups = LocalContext.current.let { c -> remember { Content.adhkar(c) } }
+    val ctx = LocalContext.current.applicationContext
+    val groups by produceState<List<DhikrGroup>>(emptyList()) {
+        value = withContext(Dispatchers.IO) { Content.adhkar(ctx) }
+    }
     var seg by rememberSaveable { mutableIntStateOf(0) }
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     val g = groups.firstOrNull { it.id == openId }
@@ -195,16 +201,18 @@ internal fun TapRing(count: Int, total: Int, caption: String, size: Dp, onTap: (
     val p = LocalPalette.current
     val frac = if (total <= 0) 0f else (count.toFloat() / total).coerceIn(0f, 1f)
     AppPane(modifier = Modifier.size(size), shape = CircleShape, onClick = onTap) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = 8.dp.toPx()
-            val inset = w / 2
-            val d = Size(this.size.width - w, this.size.height - w)
-            drawArc(color = p.line, startAngle = 0f, sweepAngle = 360f, useCenter = false, topLeft = Offset(inset, inset), size = d, style = Stroke(w))
-            if (frac > 0f) drawArc(color = p.accent, startAngle = -90f, sweepAngle = 360f * frac, useCenter = false, topLeft = Offset(inset, inset), size = d, style = Stroke(w, cap = StrokeCap.Round))
-        }
-        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("$count", color = p.text, fontSize = (size.value * 0.30f).sp, fontWeight = FontWeight.Bold)
-            Body(caption, muted = true, size = 13)
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val w = 8.dp.toPx()
+                val inset = w / 2
+                val d = Size(this.size.width - w, this.size.height - w)
+                drawArc(color = p.line, startAngle = 0f, sweepAngle = 360f, useCenter = false, topLeft = Offset(inset, inset), size = d, style = Stroke(w))
+                if (frac > 0f) drawArc(color = p.accent, startAngle = -90f, sweepAngle = 360f * frac, useCenter = false, topLeft = Offset(inset, inset), size = d, style = Stroke(w, cap = StrokeCap.Round))
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("$count", color = p.text, fontSize = (size.value * 0.30f).sp, fontWeight = FontWeight.Bold)
+                Body(caption, muted = true, size = 13)
+            }
         }
     }
 }

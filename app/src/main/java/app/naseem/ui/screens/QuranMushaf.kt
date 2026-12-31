@@ -1,7 +1,6 @@
 package app.naseem.ui.screens
 
 import android.graphics.Paint
-import android.graphics.Typeface
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -57,7 +56,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -311,9 +309,9 @@ private fun MushafPageView(
     var fams by remember(ed, n) { mutableStateOf<Map<Int, FontFamily>>(emptyMap()) }
     var failed by remember(ed, n) { mutableStateOf<String?>(null) }
     var retry by remember(ed, n) { mutableIntStateOf(0) }
-    val sura = remember { FontFamily(Font("fonts/sura_names.ttf", ctx.assets)) }
-    val indoFace = remember { Typeface.createFromAsset(ctx.assets, "fonts/indopak_nastaleeq.ttf") }
-    val indoFam = remember { FontFamily(indoFace) }
+    val sura = remember { QuranFonts.suraNames(ctx) }
+    val indoFace = remember { QuranFonts.indoTypeface(ctx) }
+    val indoFam = remember { QuranFonts.indoFamily(ctx) }
 
     LaunchedEffect(ed, n, retry) {
         failed = null

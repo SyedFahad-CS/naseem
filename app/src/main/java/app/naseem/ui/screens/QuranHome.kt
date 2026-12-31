@@ -42,8 +42,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -205,7 +203,7 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
             repeat(6) { Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(18.dp)).background(p.surface2).padding(vertical = 30.dp)) }
         }
         else -> {
-            val sura = remember { FontFamily(Font("fonts/sura_names.ttf", ctx.assets)) }
+            val sura = remember { QuranFonts.suraNames(ctx) }
             val last = list.getOrNull(s.quranSurah - 1)
             val pageMode = s.quranMode == 1
             val shown = remember(list, query) {
@@ -312,7 +310,7 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
                                             Modifier.fillMaxWidth().clickable { openAyah(sr, 0) }.padding(horizontal = 10.dp, vertical = 9.dp),
                                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         ) {
-                                            QIconButton(QI.PLAY, "Play ${sr.english}", tint = p.text, size = 40.dp) {
+                                            QIconButton(QI.PLAY, "Play ${sr.english}", tint = p.text, size = 40.dp, glass = false) {
                                                 vm.player.play(sr.number, sr.english, 1, sr.ayahs, reciter)
                                             }
                                             Column(Modifier.weight(1f)) {

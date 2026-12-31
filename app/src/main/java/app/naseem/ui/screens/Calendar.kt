@@ -23,7 +23,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,11 +63,13 @@ fun CalendarScreen(s: UserSettings, back: () -> Unit) {
     val first = remember(year, month, s.hijriOffset) { Hijri.toGregorian(year, month, 1, s.hijriOffset) }
     val length = remember(year, month) { Hijri.monthLength(year, month) }
     // occasions of each day in this month, from the bundled calendar (exact dates 2026-2029, repeating by Hijri date outside that)
-    val monthEvents = remember(year, month, first, s.hijriOffset) {
-        if (first == null) emptyMap() else (1..length).associateWith { d ->
-            val g = first.plusDays((d - 1).toLong())
-            Occasions.on(ctx, g, Hijri.Day(year, month, d))
-        }.filterValues { it.isNotEmpty() }
+    val monthEvents by produceState<Map<Int, List<Occasion>>>(emptyMap(), year, month, first, s.hijriOffset) {
+        value = if (first == null) emptyMap() else withContext(Dispatchers.IO) {
+            (1..length).associateWith { d ->
+                val g = first.plusDays((d - 1).toLong())
+                Occasions.on(ctx, g, Hijri.Day(year, month, d))
+            }.filterValues { it.isNotEmpty() }
+        }
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = app.naseem.ui.LocalBottomInset.current)) {

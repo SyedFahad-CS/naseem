@@ -51,6 +51,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -105,6 +106,7 @@ import app.naseem.data.Reciters
 import app.naseem.data.Surah
 import app.naseem.data.TranslationsPicker
 import app.naseem.data.UserSettings
+import app.naseem.player.AyahPlayer
 import app.naseem.ui.Body
 import app.naseem.ui.Chip
 import app.naseem.ui.Eyebrow
@@ -178,7 +180,7 @@ private fun AyahArabic(
 ) {
     val p = LocalPalette.current
     val ictx = LocalContext.current
-    val indoFont = remember { try { FontFamily(android.graphics.Typeface.createFromAsset(ictx.assets, "fonts/indopak_nastaleeq.ttf")) } catch (e: Exception) { FontFamily.Serif } }
+    val indoFont = remember { QuranFonts.indoFamily(ictx) }
     if (tajweed != null && !indo) {
         Text(tajweedAnnotated(tajweed, if (playing) p.accent else p.text, p.dark), color = if (playing) p.accent else p.text, fontSize = fontSp.sp, lineHeight = (fontSp * 1.85f).sp, textAlign = TextAlign.Right, style = TextStyle(textDirection = TextDirection.Rtl), fontFamily = FontFamily.Serif, modifier = Modifier.fillMaxWidth().playingTint(playing))
     } else if (words != null && words.isNotEmpty()) {
@@ -343,37 +345,107 @@ internal fun VerseReader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Sur
                     Box(Modifier.fillMaxWidth(0.7f).height(14.dp).clip(RoundedCornerShape(7.dp)).background(p.surface2))
                 } }
             }
-            else -> LazyColumn(state = state, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp + LocalBottomInset.current)) {
-                item(key = "bismillah") {
-                    if (surah.number != 1 && surah.number != 9) {
-                        Text("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", color = p.accent, fontSize = (s.quranFont - 2).sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp), fontFamily = FontFamily.Serif)
-                    } else Box(Modifier.size(1.dp))
-                }
-                itemsIndexed(list, key = { _, a -> a.number }, contentType = { _, _ -> "ayah" }) { _, a ->
-                    val playing = player.current == a.number && player.surah == surah.number
-                    val key = "a:${surah.number}:${a.number}"
-                    val marked = Bookmarks.has(s.bookmarks, key)
-                    Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("${surah.number}:${a.number}", color = if (playing) p.accent else p.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
-                            QIconButton(if (playing && player.playing) QI.PAUSE else QI.PLAY, "Play ayah ${a.number}", tint = if (playing) p.accent else p.muted, size = 36.dp) {
-                                if (playing) player.toggle() else { follow = true; player.play(surah.number, surah.english, a.number, list.size, reciter) }
-                            }
-                            QIconButton(if (marked) QI.BOOKMARK_ON else QI.BOOKMARK, "Bookmark", tint = if (marked) p.accent else p.muted, size = 36.dp) { vm.edit { it[Keys.BOOKMARKS] = Bookmarks.toggle(s.bookmarks, key) } }
-                            QIconButton(QI.PLUS, "Add to memory", tint = if (Hifz.has(rctx, surah.number, a.number)) p.accent else p.muted, size = 36.dp) { memFor = a }
-                            QIconButton(QI.NOTE, "Tafsir", tint = p.muted, size = 36.dp) { onTafsir(surah.number, a.number) }
-                            QIconButton(QI.SHARE, "Share", tint = p.muted, size = 36.dp) { shareFor = a }
-                        }
-                        AyahArabic(a, playing, glossMap?.get(a.number), recWords, player.word, s.quranFont, tjMap?.get(a.number), indoOn, below, hold, if (player.tapSurah == surah.number && player.tapAyah == a.number) player.tapPos else 0) { pos -> player.playWord(rctx, surah.number, a.number, pos, reciter, glossMap?.get(a.number)?.firstOrNull { it.pos == pos }?.audio) }
-                        val trSize = (15 * QuranTranslations.size(rctx)).toInt()
-                        if (s.quranTr) TrCard("R${s.quranTranslationId}", trMap?.get(a.number) ?: a.translation, trSize, trLayout)
-                        if (s.quranTr) extras.forEach { (id, l) -> l.getOrNull(a.number - 1)?.let { t -> TrCard("R$id", t, trSize, trLayout) } }
+            else -> {
+                val bookmarkSet = remember(s.bookmarks) { Bookmarks.setOf(s.bookmarks) }
+                LazyColumn(state = state, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp + LocalBottomInset.current)) {
+                    item(key = "bismillah") {
+                        if (surah.number != 1 && surah.number != 9) {
+                            Text("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", color = p.accent, fontSize = (s.quranFont - 2).sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp), fontFamily = FontFamily.Serif)
+                        } else Box(Modifier.size(1.dp))
                     }
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
+                    itemsIndexed(list, key = { _, a -> a.number }, contentType = { _, _ -> "ayah" }) { _, a ->
+                        val key = "a:${surah.number}:${a.number}"
+                        val inMemory = Hifz.has(rctx, surah.number, a.number)
+                        VerseAyahRow(
+                            a = a,
+                            surah = surah,
+                            player = player,
+                            marked = key in bookmarkSet,
+                            inMemory = inMemory,
+                            words = glossMap?.get(a.number),
+                            recWords = recWords,
+                            fontSp = s.quranFont,
+                            tajweed = tjMap?.get(a.number),
+                            indoOn = indoOn,
+                            below = below,
+                            hold = hold,
+                            showTr = s.quranTr,
+                            trTag = "R${s.quranTranslationId}",
+                            trText = trMap?.get(a.number) ?: a.translation,
+                            extras = extras,
+                            trSize = (15 * QuranTranslations.size(rctx)).toInt(),
+                            trLayout = trLayout,
+                            onPlay = { follow = true; player.play(surah.number, surah.english, a.number, list.size, reciter) },
+                            onBookmark = { vm.edit { it[Keys.BOOKMARKS] = Bookmarks.toggle(s.bookmarks, key) } },
+                            onMemory = { memFor = a },
+                            onTafsir = { onTafsir(surah.number, a.number) },
+                            onShare = { shareFor = a },
+                            onWord = { pos -> player.playWord(rctx, surah.number, a.number, pos, reciter, glossMap?.get(a.number)?.firstOrNull { it.pos == pos }?.audio) },
+                        )
+                    }
                 }
             }
         }
     }
+}
+
+/** One verse row in VerseReader. Reads player state inside derivedStateOf so word ticks only recompose the active ayah. */
+@Composable
+private fun VerseAyahRow(
+    a: Ayah,
+    surah: Surah,
+    player: AyahPlayer,
+    marked: Boolean,
+    inMemory: Boolean,
+    words: List<QWord>?,
+    recWords: List<Pair<Int, String>>?,
+    fontSp: Int,
+    tajweed: String?,
+    indoOn: Boolean,
+    below: String,
+    hold: String,
+    showTr: Boolean,
+    trTag: String,
+    trText: String,
+    extras: Map<Int, List<String>>,
+    trSize: Int,
+    trLayout: String,
+    onPlay: () -> Unit,
+    onBookmark: () -> Unit,
+    onMemory: () -> Unit,
+    onTafsir: () -> Unit,
+    onShare: () -> Unit,
+    onWord: (Int) -> Unit,
+) {
+    val p = LocalPalette.current
+    val playing by remember(player, surah.number, a.number) {
+        derivedStateOf { player.current == a.number && player.surah == surah.number }
+    }
+    val playingAudio by remember(player, surah.number, a.number) {
+        derivedStateOf { player.current == a.number && player.surah == surah.number && player.playing }
+    }
+    val curWord by remember(player, surah.number, a.number) {
+        derivedStateOf { if (player.current == a.number && player.surah == surah.number) player.word else 0 }
+    }
+    val tapPos by remember(player, surah.number, a.number) {
+        derivedStateOf { if (player.tapSurah == surah.number && player.tapAyah == a.number) player.tapPos else 0 }
+    }
+    Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("${surah.number}:${a.number}", color = if (playing) p.accent else p.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+            QIconButton(if (playingAudio) QI.PAUSE else QI.PLAY, "Play ayah ${a.number}", tint = if (playing) p.accent else p.muted, size = 36.dp, glass = false) {
+                if (playing) player.toggle() else onPlay()
+            }
+            QIconButton(if (marked) QI.BOOKMARK_ON else QI.BOOKMARK, "Bookmark", tint = if (marked) p.accent else p.muted, size = 36.dp, glass = false, onClick = onBookmark)
+            QIconButton(QI.PLUS, "Add to memory", tint = if (inMemory) p.accent else p.muted, size = 36.dp, glass = false, onClick = onMemory)
+            QIconButton(QI.NOTE, "Tafsir", tint = p.muted, size = 36.dp, glass = false, onClick = onTafsir)
+            QIconButton(QI.SHARE, "Share", tint = p.muted, size = 36.dp, glass = false, onClick = onShare)
+        }
+        AyahArabic(a, playing, words, recWords, curWord, fontSp, tajweed, indoOn, below, hold, tapPos, onWord)
+        if (showTr) TrCard(trTag, trText, trSize, trLayout)
+        if (showTr) extras.forEach { (id, l) -> l.getOrNull(a.number - 1)?.let { t -> TrCard("R$id", t, trSize, trLayout) } }
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
 }
 
 /** A translation under its verse: a tinted card with the translation's id in the corner, as in the original. */

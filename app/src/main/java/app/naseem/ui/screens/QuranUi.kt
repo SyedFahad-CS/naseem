@@ -1,5 +1,7 @@
 package app.naseem.ui.screens
 
+import android.content.Context
+import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,10 +31,14 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.naseem.ui.GlassTier
+import app.naseem.ui.LocalGlassTier
 import app.naseem.ui.LocalPalette
 import dev.liquiddroid.compose.LiquidIconButton
 import dev.liquiddroid.compose.LiquidSegments
@@ -88,13 +94,40 @@ private fun DrawScope.drawQI(kind: QI, c: Color) {
     }
 }
 
+/** Process-wide cache for the large bundled Quran TTFs so pages never re-decode them from assets. */
+internal object QuranFonts {
+    @Volatile private var suraCache: FontFamily? = null
+    @Volatile private var indoFaceCache: Typeface? = null
+    @Volatile private var indoFamCache: FontFamily? = null
+
+    fun suraNames(ctx: Context): FontFamily = suraCache ?: synchronized(this) {
+        suraCache ?: FontFamily(Font("fonts/sura_names.ttf", ctx.applicationContext.assets)).also { suraCache = it }
+    }
+
+    fun indoTypeface(ctx: Context): Typeface? = indoFaceCache ?: synchronized(this) {
+        indoFaceCache ?: runCatching { Typeface.createFromAsset(ctx.applicationContext.assets, "fonts/indopak_nastaleeq.ttf") }
+            .getOrNull()?.also { indoFaceCache = it }
+    }
+
+    fun indoFamily(ctx: Context): FontFamily = indoFamCache ?: synchronized(this) {
+        indoFamCache ?: (indoTypeface(ctx)?.let { FontFamily(it) } ?: FontFamily.Serif).also { indoFamCache = it }
+    }
+}
+
 @Composable
-fun QIconButton(kind: QI, desc: String, tint: Color = LocalPalette.current.text, size: Dp = 40.dp, onClick: () -> Unit) {
-    LiquidIconButton(
-        onClick = onClick,
-        modifier = Modifier.semantics { contentDescription = desc },
-        size = size,
-    ) { QIcon(kind, tint, 22.dp) }
+fun QIconButton(kind: QI, desc: String, tint: Color = LocalPalette.current.text, size: Dp = 40.dp, glass: Boolean = true, onClick: () -> Unit) {
+    if (glass && LocalGlassTier.current == GlassTier.Full) {
+        LiquidIconButton(
+            onClick = onClick,
+            modifier = Modifier.semantics { contentDescription = desc },
+            size = size,
+        ) { QIcon(kind, tint, 22.dp) }
+    } else {
+        Box(
+            Modifier.size(size).clip(CircleShape).clickable(onClick = onClick).semantics { contentDescription = desc },
+            contentAlignment = Alignment.Center,
+        ) { QIcon(kind, tint, 22.dp) }
+    }
 }
 
 /** The reader's top bar: back, a title with a one-line subtitle, and the actions on the right. */

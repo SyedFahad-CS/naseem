@@ -2,6 +2,7 @@ package app.naseem.data
 
 import android.content.Context
 import android.graphics.Typeface
+import android.util.LruCache
 import androidx.compose.ui.text.font.FontFamily
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -15,8 +16,8 @@ import java.net.URL
  * (with the project's GitHub copy as a second source), kept on the device, and loaded from there.
  */
 object QcfFonts {
-    private val loaded = HashMap<Int, FontFamily>()
-    private val paints = HashMap<Int, android.graphics.Paint>()
+    private val loaded = LruCache<Int, FontFamily>(32)
+    private val paints = LruCache<Int, android.graphics.Paint>(32)
 
     private fun dir(ctx: Context) = File(ctx.filesDir, "qcf").also { it.mkdirs() }
     private fun file(ctx: Context, page: Int) = File(dir(ctx), "p$page.ttf")
@@ -46,7 +47,7 @@ object QcfFonts {
 
     /** The font for one Mushaf page, or null if it could not be fetched. Cached after the first time. */
     suspend fun family(ctx: Context, page: Int): FontFamily? = withContext(Dispatchers.IO) {
-        synchronized(loaded) { loaded[page] }?.let { return@withContext it }
+        loaded.get(page)?.let { return@withContext it }
         val f = file(ctx, page)
         if (!(f.exists() && f.length() > 2000)) {
             var last: Exception? = null
@@ -57,10 +58,11 @@ object QcfFonts {
         }
         val tf = try { Typeface.createFromFile(f) } catch (e: Exception) { f.delete(); return@withContext null }
         val fam = FontFamily(tf)
-        synchronized(loaded) { loaded[page] = fam; paints[page] = android.graphics.Paint().also { it.typeface = tf; it.textSize = 40f } }
+        loaded.put(page, fam)
+        paints.put(page, android.graphics.Paint().also { it.typeface = tf; it.textSize = 40f })
         fam
     }
 
     /** Width of [text] at 40px in the page's font, for fitting a printed line to the screen. Call after [family]. */
-    fun width40(page: Int, text: String): Float = synchronized(loaded) { paints[page] }?.measureText(text) ?: (text.length * 24f)
+    fun width40(page: Int, text: String): Float = paints.get(page)?.measureText(text) ?: (text.length * 24f)
 }

@@ -1,10 +1,10 @@
 package app.naseem.data
 
 import android.content.Context
+import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.util.LinkedHashMap
 import java.io.File
 
 /**
@@ -75,20 +75,7 @@ object MushafRepo {
     private fun dir(ctx: Context) = File(ctx.filesDir, "mushaf").also { it.mkdirs() }
 
     /** Parsed pages for the last few pages read; small on purpose (a page is a few hundred words). */
-    private val pageCache = object {
-        private val map = LinkedHashMap<String, MPage>()
-        fun get(key: String): MPage? = synchronized(map) {
-            val v = map[key]
-            if (v != null) {
-                map.moveToEnd(key)
-                v
-            } else null
-        }
-        fun put(key: String, v: MPage) = synchronized(map) {
-            map[key] = v
-            while (map.size > 6) map.values.iterator().next()
-        }
-    }
+    private val pageCache = LruCache<String, MPage>(6)
 
     fun savedPages(ctx: Context): Int = (1..604).count { File(dir(ctx), "qcf_$it.json").let { f -> f.exists() && f.length() > 0 } }
 

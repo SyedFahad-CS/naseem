@@ -47,6 +47,8 @@ import app.naseem.ui.LocalPalette
 import app.naseem.ui.PillButton
 import app.naseem.ui.TopBar
 import app.naseem.ui.AppPane
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal fun copyToClipboard(ctx: Context, label: String, text: String) {
     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
@@ -91,16 +93,19 @@ private fun LibDua.matches(q: String): Boolean = "$arabic $translit $meaning $re
 fun DuaLibraryScreen(back: () -> Unit) {
     val ctx = LocalContext.current.applicationContext
     val p = LocalPalette.current
-    var duas by remember { mutableStateOf(DuaLibrary.load(ctx)) }
-    var favs by remember { mutableStateOf(DuaLibrary.favourites(ctx)) }
+    var duas by remember { mutableStateOf<List<LibDua>>(emptyList()) }
+    var favs by remember { mutableStateOf<Set<String>>(emptySet()) }
     var feedNote by remember { mutableStateOf("Built-in duas work offline. Updates are checked when you are online.") }
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf<String?>(null) }
     var openId by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
+        val initial = withContext(Dispatchers.IO) { DuaLibrary.load(ctx) to DuaLibrary.favourites(ctx) }
+        duas = initial.first
+        favs = initial.second
         val v = DuaLibrary.refresh(ctx)
-        if (v != null) { duas = DuaLibrary.load(ctx); feedNote = "Dua library updated · content v$v." }
+        if (v != null) { duas = withContext(Dispatchers.IO) { DuaLibrary.load(ctx) }; feedNote = "Dua library updated · content v$v." }
         else feedNote = "Offline: showing the saved Dua library."
     }
     BackHandler(enabled = openId != null) { openId = null }

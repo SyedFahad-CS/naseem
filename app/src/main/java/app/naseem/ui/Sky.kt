@@ -140,45 +140,36 @@ fun SkyCanvas(state: SkyState, modifier: Modifier = Modifier) {
     val deep = lerp(Color(0xFF0A1410), accent, .10f)   // the land: always dark, so the caption on it stays readable in both themes
     val animations = rememberAnimationsEnabled()
     val spec = tween<Color>(900)
-    val top = if (animations) animateColorAsState(adapt(tri.first), spec, label = "top").value else adapt(tri.first)
-    val mid = if (animations) animateColorAsState(adapt(tri.second), spec, label = "mid").value else adapt(tri.second)
-    val bottom = if (animations) animateColorAsState(adapt(tri.third), spec, label = "bottom").value else adapt(tri.third)
+    val topState = if (animations) animateColorAsState(adapt(tri.first), spec, label = "top") else remember(tri.first, accent) { mutableStateOf(adapt(tri.first)) }
+    val midState = if (animations) animateColorAsState(adapt(tri.second), spec, label = "mid") else remember(tri.second, accent) { mutableStateOf(adapt(tri.second)) }
+    val bottomState = if (animations) animateColorAsState(adapt(tri.third), spec, label = "bottom") else remember(tri.third, accent) { mutableStateOf(adapt(tri.third)) }
     val sunColor = if (phase == SkyPhase.SUNSET || phase == SkyPhase.DAWN) Color(0xFFFFB36B) else Color(0xFFFFE699)
-    val sunC = if (animations) animateColorAsState(sunColor, spec, label = "sun").value else sunColor
-    val glow = if (animations) animateColorAsState(Color(0x66FFE08A), spec, label = "glow").value else Color(0x66FFE08A)
+    val sunCState = if (animations) animateColorAsState(sunColor, spec, label = "sun") else remember(sunColor) { mutableStateOf(sunColor) }
+    val glowColor = Color(0x66FFE08A)
     val fspec = tween<Float>(900)
-    val sunA = if (animations) animateFloatAsState(phase.sunAlpha, fspec, label = "sunA").value else phase.sunAlpha
-    val moonA = if (animations) animateFloatAsState(phase.moonAlpha, fspec, label = "moonA").value else phase.moonAlpha
-    val starA = if (animations) animateFloatAsState(phase.starAlpha, fspec, label = "starA").value else phase.starAlpha
-    val prog = if (animations) animateFloatAsState(state.progress, tween(1000, easing = LinearEasing), label = "prog").value else state.progress
+    val sunAState = if (animations) animateFloatAsState(phase.sunAlpha, fspec, label = "sunA") else remember(phase.sunAlpha) { mutableStateOf(phase.sunAlpha) }
+    val moonAState = if (animations) animateFloatAsState(phase.moonAlpha, fspec, label = "moonA") else remember(phase.moonAlpha) { mutableStateOf(phase.moonAlpha) }
+    val starAState = if (animations) animateFloatAsState(phase.starAlpha, fspec, label = "starA") else remember(phase.starAlpha) { mutableStateOf(phase.starAlpha) }
+    val progState = if (animations) animateFloatAsState(state.progress, tween(1000, easing = LinearEasing), label = "prog") else remember(state.progress) { mutableStateOf(state.progress) }
+    val showStars by remember(starAState) { derivedStateOf { starAState.value > 0.01f } }
     val tw: State<Float> = if (animations && phase.starAlpha > 0.05f) twinkle() else remember { mutableStateOf(0f) }
 
     Box(modifier) {
-        // Static sky art: gradients, moon, sun glow and ridgelines are built once per sky state/size by drawWithCache.
+        // Static geometry (moon, ridgelines, shading) is built once per phase/size; animated values are read inside onDrawBehind.
         Box(Modifier.fillMaxSize().drawWithCache {
             val w = size.width
             val h = size.height
             val d = density
-            val skyBrush = Brush.verticalGradient(0f to top, phase.midAt to mid, 1f to bottom)
             // light skies are pale at the horizon; a soft shade under the caption keeps the white text readable
             val shadeBrush = Brush.verticalGradient(listOf(Color.Transparent, Color(0x66080F1F)), startY = h * .40f, endY = h)
 
-            val moonPath = if (moonA > 0.01f) {
-                val r = 15.5f * d
-                val c = Offset(w * .83f, h * .22f + r)
-                val full = Path().apply { addOval(Rect(Offset(c.x - r + (-9f * d), c.y - r + 3f * d), Size(2 * r, 2 * r))) }
-                val cut = Path().apply { addOval(Rect(Offset(c.x - r, c.y - r), Size(2 * r, 2 * r))) }
-                Path.combine(PathOperation.Difference, full, cut)
-            } else null
-            val moonColor = lerp(Color(0xFFF2F4EF), accent, .25f).copy(alpha = moonA)
-
-            val sunX = w * (.08f + .84f * prog)
-            val sunY = h * (.77f - .53f * sin(PI.toFloat() * prog))
+            val r = 15.5f * d
+            val mc = Offset(w * .83f, h * .22f + r)
+            val full = Path().apply { addOval(Rect(Offset(mc.x - r + (-9f * d), mc.y - r + 3f * d), Size(2 * r, 2 * r))) }
+            val cut = Path().apply { addOval(Rect(Offset(mc.x - r, mc.y - r), Size(2 * r, 2 * r))) }
+            val moonPath = Path.combine(PathOperation.Difference, full, cut)
+            val moonBaseColor = lerp(Color(0xFFF2F4EF), accent, .25f)
             val sunR = 21.5f * d
-            val glowBrush = Brush.radialGradient(
-                listOf(glow.copy(alpha = (glow.alpha * sunA * 2.2f).coerceIn(0f, 1f)), Color.Transparent),
-                center = Offset(sunX, sunY), radius = sunR * 3.4f,
-            )
 
             // far and near ridgelines, then the foreground hill
             val bandH = 42f * d
@@ -203,12 +194,22 @@ fun SkyCanvas(state: SkyState, modifier: Modifier = Modifier) {
             val bottomShade = Brush.verticalGradient(listOf(Color.Transparent, deep.copy(alpha = .5f)), startY = h - 48f * d, endY = h)
 
             onDrawBehind {
+                val skyBrush = Brush.verticalGradient(0f to topState.value, phase.midAt to midState.value, 1f to bottomState.value)
                 drawRect(skyBrush)
                 drawRect(shadeBrush)
-                if (moonPath != null) drawPath(moonPath, moonColor)
+                val moonA = moonAState.value
+                if (moonA > 0.01f) drawPath(moonPath, moonBaseColor.copy(alpha = moonA))
+                val sunA = sunAState.value
                 if (sunA > 0.01f) {
+                    val prog = progState.value
+                    val sunX = w * (.08f + .84f * prog)
+                    val sunY = h * (.77f - .53f * sin(PI.toFloat() * prog))
+                    val glowBrush = Brush.radialGradient(
+                        listOf(glowColor.copy(alpha = (glowColor.alpha * sunA * 2.2f).coerceIn(0f, 1f)), Color.Transparent),
+                        center = Offset(sunX, sunY), radius = sunR * 3.4f,
+                    )
                     drawCircle(brush = glowBrush, radius = sunR * 3.4f, center = Offset(sunX, sunY))
-                    drawCircle(sunC.copy(alpha = sunA), radius = sunR, center = Offset(sunX, sunY))
+                    drawCircle(sunCState.value.copy(alpha = sunA), radius = sunR, center = Offset(sunX, sunY))
                 }
                 drawPath(ridge1, ridge1Color)
                 drawPath(ridge2, ridge2Color)
@@ -217,12 +218,13 @@ fun SkyCanvas(state: SkyState, modifier: Modifier = Modifier) {
             }
         })
         // Stars live in their own draw layer: the twinkle only invalidates this Canvas, never the cached sky art.
-        if (starA > 0.01f) {
+        if (showStars) {
             Canvas(Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
                 val d = density
                 val t = tw.value
+                val starA = starAState.value
                 STARS.forEachIndexed { i, (fx, fy) ->
                     val pulse = if (animations) .6f + .4f * sin((t + i * .137f) * 2f * PI.toFloat()) else 1f
                     drawCircle(Color(0xFFD7E5D9).copy(alpha = (starA * .75f * pulse).coerceIn(0f, 1f)), radius = (if (i % 3 == 0) 1.3f else 1f) * d, center = Offset(fx * w, fy * h * .7f))

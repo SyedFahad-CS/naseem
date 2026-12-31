@@ -61,7 +61,7 @@ val LocalBottomInset = androidx.compose.runtime.staticCompositionLocalOf { 0.dp 
  */
 @Composable
 fun GlassCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, padding: PaddingValues = PaddingValues(16.dp), content: @Composable () -> Unit) {
-    FlatCard(modifier, onClick, padding, content)
+    FlatCard(modifier, onClick, padding, content = content)
 }
 
 @Composable
@@ -120,11 +120,23 @@ fun TopBar(title: String, onBack: (() -> Unit)?) {
 @Composable
 fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
-    LiquidFilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(text, color = if (selected) p.onAccent else p.text, fontSize = 13.sp, fontWeight = FontWeight.Bold) },
-    )
+    if (LocalGlassTier.current == GlassTier.Full) {
+        LiquidFilterChip(
+            selected = selected,
+            onClick = onClick,
+            label = { Text(text, color = if (selected) p.onAccent else p.text, fontSize = 13.sp, fontWeight = FontWeight.Bold) },
+        )
+    } else {
+        Box(
+            Modifier.clip(RoundedCornerShape(50))
+                .background(if (selected) p.accent else p.surface2)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text, color = if (selected) p.onAccent else p.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+    }
 }
 
 /** True only while this composition's lifecycle owner is resumed, so clocks and animations can pause in the background. */

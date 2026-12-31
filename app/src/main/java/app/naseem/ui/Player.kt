@@ -348,10 +348,6 @@ fun FullPlayer(
             if (list.isNotEmpty()) versesFor = s
         }
     }
-    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(player.sleepAtMs) {
-        while (player.sleepAtMs != 0L) { nowMs = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) }
-    }
     if (showReciters) ReciterDialog(reciters, player.reciter.id, onReciter, player.surah) { showReciters = false }
     if (showQueue) QueueDialog(player) { showQueue = false }
     if (showAmbient) AmbientDialog { showAmbient = false }
@@ -390,7 +386,7 @@ fun FullPlayer(
                 )
             }
             if (showLyrics) {
-                LyricsView(verses, player.current, player.word, words, onTap = { n -> player.seekToAyah(n) }, modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp))
+                LiveLyricsView(player, verses, words, modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp))
             } else {
                 Spacer(Modifier.weight(1f))
                 // the artwork area: the ayah being recited, word by word
@@ -402,7 +398,7 @@ fun FullPlayer(
                         Text("AYAH ${player.current}", color = p.muted, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
                         Box(Modifier.height(190.dp), contentAlignment = Alignment.Center) {
                             Column(Modifier.verticalScrollCompat()) {
-                                ReciteText(ayahText.ifBlank { "…" }, words, player.word, p.text, p.accent, 28, Modifier.fillMaxWidth(), TextAlign.Center)
+                                ActiveReciteText(player, ayahText.ifBlank { "…" }, words, Modifier.fillMaxWidth())
                             }
                         }
                     }
@@ -442,20 +438,47 @@ fun FullPlayer(
                 )
             }
             Spacer(Modifier.height(16.dp))
-            val left = if (player.sleepAtMs == 0L) 0L else ((player.sleepAtMs - nowMs) / 1000).coerceAtLeast(0)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Chip("Reciter", false) { showReciters = true }
                 Chip("Lyrics", showLyrics) { showLyrics = !showLyrics }
                 Chip("Queue", false) { showQueue = true }
                 if (Ambient.sounds.isNotEmpty()) Chip("Ambient", Ambient.activeIds.isNotEmpty()) { showAmbient = true }
                 Chip("Stop", false) { player.stop(); onClose() }
-                Text(if (left > 0) "Sleep · ${countdown(left)}" else "Sleep", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
+                SleepTimerLabel(player.sleepAtMs)
                 Chip("Off", player.sleepAtMs == 0L) { player.setSleep(0) }
                 listOf(15, 30, 60).forEach { m -> Chip("$m min", false) { player.setSleep(m) } }
             }
             Spacer(Modifier.height(8.dp))
         }
     }
+}
+
+/** Reads player.word locally so FullPlayer does not recompose on every recited word. */
+@Composable
+private fun ActiveReciteText(player: AyahPlayer, arabic: String, words: List<Pair<Int, String>>?, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    ReciteText(arabic, words, player.word, p.text, p.accent, 28, modifier, TextAlign.Center)
+}
+
+/** Reads player.current and player.word locally so FullPlayer does not recompose on every recited word. */
+@Composable
+private fun LiveLyricsView(player: AyahPlayer, verses: List<Pair<Int, String>>, words: List<Pair<Int, String>>?, modifier: Modifier = Modifier) {
+    LyricsView(verses, player.current, player.word, words, onTap = { n -> player.seekToAyah(n) }, modifier = modifier)
+}
+
+/** Owns the 1 Hz sleep countdown loop so FullPlayer stays idle when the timer is running. */
+@Composable
+private fun SleepTimerLabel(sleepAtMs: Long) {
+    val p = LocalPalette.current
+    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(sleepAtMs) {
+        while (sleepAtMs != 0L) {
+            nowMs = System.currentTimeMillis()
+            kotlinx.coroutines.delay(1000)
+        }
+    }
+    val left = if (sleepAtMs == 0L) 0L else ((sleepAtMs - nowMs) / 1000).coerceAtLeast(0)
+    Text(if (left > 0) "Sleep · ${countdown(left)}" else "Sleep", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
 }
 
 private fun Modifier.verticalScrollCompat(): Modifier = this

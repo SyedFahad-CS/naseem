@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -30,9 +31,12 @@ import app.naseem.ui.AppPane
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Saves the whole Quran text (and the Mushaf pages) on the device so it opens without internet. Uses the same caches the readers use. */
@@ -97,10 +101,16 @@ fun OfflineCard(repo: QuranRepo, modifier: Modifier = Modifier) {
     var done by remember { mutableIntStateOf(0) }
     var total by remember { mutableIntStateOf(0) }
     var what by remember { mutableStateOf("") }
-    var saved by remember { mutableIntStateOf(QuranOffline.savedCount(ctx)) }
-    var savedPages by remember { mutableIntStateOf(QuranOffline.savedPages(ctx)) }
+    var saved by remember { mutableIntStateOf(-1) }
+    var savedPages by remember { mutableIntStateOf(-1) }
     var message by remember { mutableStateOf<String?>(null) }
     val busy = job?.isActive == true
+
+    LaunchedEffect(Unit) {
+        val counts = withContext(Dispatchers.IO) { QuranOffline.savedCount(ctx) to QuranOffline.savedPages(ctx) }
+        saved = counts.first
+        savedPages = counts.second
+    }
 
     fun start(label: String, work: suspend (onProgress: (Int, Int) -> Unit) -> Unit) {
         message = null; what = label; done = 0
@@ -113,7 +123,9 @@ fun OfflineCard(repo: QuranRepo, modifier: Modifier = Modifier) {
             } catch (e: Exception) {
                 message = "Could not finish. Check your connection and try again; what was saved is kept."
             } finally {
-                saved = QuranOffline.savedCount(ctx); savedPages = QuranOffline.savedPages(ctx)
+                val counts = withContext(NonCancellable + Dispatchers.IO) { QuranOffline.savedCount(ctx) to QuranOffline.savedPages(ctx) }
+                saved = counts.first
+                savedPages = counts.second
             }
         }
     }
@@ -122,7 +134,11 @@ fun OfflineCard(repo: QuranRepo, modifier: Modifier = Modifier) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Eyebrow("Offline")
             Body("Save Quran text offline", size = 17)
-            Body("$saved of 114 surahs saved · $savedPages of 604 Mushaf pages saved", muted = true, size = 13)
+            Body(
+                if (saved < 0 || savedPages < 0) "Checking saved files…"
+                else "$saved of 114 surahs saved · $savedPages of 604 Mushaf pages saved",
+                muted = true, size = 13,
+            )
             if (busy) {
                 Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(p.line)) {
                     Box(Modifier.fillMaxWidth(if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else 0f).height(6.dp).background(p.accent))

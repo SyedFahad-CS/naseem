@@ -1,6 +1,5 @@
 package app.naseem.ui.screens
 
-import android.graphics.Typeface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -83,7 +82,7 @@ fun ReadingSheet(vm: AppVm, s: UserSettings, repo: QuranRepo, onEdition: ((Musha
     val tj = remember(tick, rev) { MushafPrefs.tajweed(ctx) }
     val printed = remember(tick, rev) { MushafPrefs.printed(ctx) }
     val level = levelOf(s.quranFont)
-    val indoFont = remember { try { FontFamily(Typeface.createFromAsset(ctx.assets, "fonts/indopak_nastaleeq.ttf")) } catch (e: Exception) { FontFamily.Serif } }
+    val indoFont = remember { QuranFonts.indoFamily(ctx) }
 
     var showTr by remember { mutableStateOf(false) }
     var showMulti by remember { mutableStateOf(false) }

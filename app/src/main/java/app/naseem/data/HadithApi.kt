@@ -37,7 +37,7 @@ object HadithApi {
         }
     }
 
-    suspend fun topics(ctx: Context, lang: String): List<HadithTopic> {
+    suspend fun topics(ctx: Context, lang: String): List<HadithTopic> = withContext(Dispatchers.IO) {
         val arr = JSONArray(fetch(ctx, "topics_$lang", "$BASE/categories/roots/?language=${q(lang)}"))
         val out = ArrayList<HadithTopic>()
         for (i in 0 until arr.length()) {
@@ -47,10 +47,10 @@ object HadithApi {
             out.add(HadithTopic(o.get("id").toString(), title, o.optString("hadeeths_count").toIntOrNull() ?: 0))
         }
         if (out.isEmpty()) throw java.io.IOException("No topics returned")
-        return out
+        out
     }
 
-    suspend fun list(ctx: Context, lang: String, topic: String, page: Int): HadithPage {
+    suspend fun list(ctx: Context, lang: String, topic: String, page: Int): HadithPage = withContext(Dispatchers.IO) {
         val o = JSONObject(fetch(ctx, "list_${lang}_${topic}_$page", "$BASE/hadeeths/list/?language=${q(lang)}&category_id=${q(topic)}&page=$page&per_page=20"))
         val arr = o.optJSONArray("data") ?: JSONArray()
         val items = (0 until arr.length()).map { i ->
@@ -59,7 +59,7 @@ object HadithApi {
         }
         val meta = o.optJSONObject("meta")
         val last = meta?.let { m -> m.optString("last_page").toIntOrNull() ?: m.optString("total_pages").toIntOrNull() } ?: 1
-        return HadithPage(items, last.coerceAtLeast(1))
+        HadithPage(items, last.coerceAtLeast(1))
     }
 
     /** Every entry title of a topic (up to [maxPages] pages of 20), for searching within the topic. */
@@ -71,10 +71,10 @@ object HadithApi {
         return first.items + rest.flatten()
     }
 
-    suspend fun one(ctx: Context, lang: String, id: String): HadithDetail {
+    suspend fun one(ctx: Context, lang: String, id: String): HadithDetail = withContext(Dispatchers.IO) {
         val o = JSONObject(fetch(ctx, "one_${lang}_$id", "$BASE/hadeeths/one/?id=${q(id)}&language=${q(lang)}"))
         val text = o.optString("hadeeth").ifBlank { o.optString("hadith") }.ifBlank { o.optString("text") }
-        return HadithDetail(id, lang, o.optString("title"), text, o.optString("attribution"), o.optString("grade"), o.optString("explanation"), o.optString("reference"))
+        HadithDetail(id, lang, o.optString("title"), text, o.optString("attribution"), o.optString("grade"), o.optString("explanation"), o.optString("reference"))
     }
 
     /** The entry in all three languages, like the web app's detail view; a language that fails is simply missing. */

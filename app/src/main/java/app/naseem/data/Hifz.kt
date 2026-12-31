@@ -26,26 +26,34 @@ object Hifz {
     private const val PREFS = "naseem_hifz"
     private const val KEY = "deck"
 
+    private var cache: LinkedHashMap<String, HifzItem>? = null
+
     private fun valid(surah: Int, ayah: Int) = surah in 1..114 && ayah in 1..286
 
-    private fun load(ctx: Context): MutableMap<String, HifzItem> {
+    private fun deckLocked(ctx: Context): LinkedHashMap<String, HifzItem> {
+        cache?.let { return it }
         val out = LinkedHashMap<String, HifzItem>()
-        val raw = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null) ?: return out
-        val root = runCatching { JSONObject(raw) }.getOrNull() ?: return out
-        val today = LocalDate.now().toString()
-        val keys = root.keys()
-        while (keys.hasNext()) {
-            val k = keys.next()
-            val o = root.optJSONObject(k) ?: continue
-            val s = o.optInt("s"); val a = o.optInt("a")
-            if (!valid(s, a) || k != "$s:$a") continue
-            out[k] = HifzItem(
-                s, a, o.optInt("box").coerceIn(0, MAX_BOX),
-                o.optString("due").ifBlank { today }, o.optString("added").ifBlank { today },
-                o.optString("last").takeIf { it.isNotBlank() && it != "null" },
-                o.optInt("reps").coerceAtLeast(0), o.optInt("lapses").coerceAtLeast(0),
-            )
+        val raw = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
+        if (raw != null) {
+            val root = runCatching { JSONObject(raw) }.getOrNull()
+            if (root != null) {
+                val today = LocalDate.now().toString()
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val o = root.optJSONObject(k) ?: continue
+                    val s = o.optInt("s"); val a = o.optInt("a")
+                    if (!valid(s, a) || k != "$s:$a") continue
+                    out[k] = HifzItem(
+                        s, a, o.optInt("box").coerceIn(0, MAX_BOX),
+                        o.optString("due").ifBlank { today }, o.optString("added").ifBlank { today },
+                        o.optString("last").takeIf { it.isNotBlank() && it != "null" },
+                        o.optInt("reps").coerceAtLeast(0), o.optInt("lapses").coerceAtLeast(0),
+                    )
+                }
+            }
         }
+        cache = out
         return out
     }
 
@@ -59,8 +67,9 @@ object Hifz {
     }
 
     /** Adds ayahs [fromAyah]..[toAyah] of [surah]; ones already in the deck are left alone. Returns how many were new. */
+    @Synchronized
     fun add(ctx: Context, surah: Int, fromAyah: Int, toAyah: Int): Int {
-        val deck = load(ctx)
+        val deck = deckLocked(ctx)
         val today = LocalDate.now().toString()
         var n = 0
         for (a in minOf(fromAyah, toAyah)..maxOf(fromAyah, toAyah)) {
@@ -75,22 +84,26 @@ object Hifz {
     }
 
     /** Removes one ayah by its id ("surah:ayah"). */
+    @Synchronized
     fun remove(ctx: Context, id: String) {
-        val deck = load(ctx)
+        val deck = deckLocked(ctx)
         if (deck.remove(id) != null) save(ctx, deck)
     }
 
+    @Synchronized
     fun removeSurah(ctx: Context, surah: Int) {
-        val deck = load(ctx)
+        val deck = deckLocked(ctx)
         if (deck.keys.removeAll { it.startsWith("$surah:") }) save(ctx, deck)
     }
 
-    fun all(ctx: Context): List<HifzItem> = load(ctx).values.sortedWith(compareBy({ it.surah }, { it.ayah }))
+    @Synchronized
+    fun all(ctx: Context): List<HifzItem> = deckLocked(ctx).values.sortedWith(compareBy({ it.surah }, { it.ayah }))
 
     /** Ayahs due on [today] or earlier, in Qur'an order. */
     fun due(ctx: Context, today: LocalDate = LocalDate.now()): List<HifzItem> = all(ctx).filter { it.isDue(today) }
 
-    fun has(ctx: Context, surah: Int, ayah: Int): Boolean = "$surah:$ayah" in load(ctx)
+    @Synchronized
+    fun has(ctx: Context, surah: Int, ayah: Int): Boolean = "$surah:$ayah" in deckLocked(ctx)
 
     fun stats(ctx: Context, today: LocalDate = LocalDate.now()): HifzStats {
         val items = all(ctx)
@@ -98,8 +111,9 @@ object Hifz {
     }
 
     /** Records a recall attempt: remembered moves it up a box, a miss sends it back to box 0, due tomorrow. */
+    @Synchronized
     fun mark(ctx: Context, id: String, remembered: Boolean) {
-        val deck = load(ctx)
+        val deck = deckLocked(ctx)
         val it = deck[id] ?: return
         val today = LocalDate.now()
         deck[id] = if (remembered) {

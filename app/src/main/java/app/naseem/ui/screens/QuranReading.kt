@@ -63,7 +63,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -173,8 +172,8 @@ internal fun ReadingFlow(
     var topA by remember(surah.number) { mutableIntStateOf(startAyah.coerceAtLeast(1)) }
     var placed by remember(surah.number) { mutableStateOf(false) }
     val state = rememberLazyListState()
-    val sura = remember { FontFamily(Font("fonts/sura_names.ttf", ctx.assets)) }
-    val indoFont = remember { try { FontFamily(android.graphics.Typeface.createFromAsset(ctx.assets, "fonts/indopak_nastaleeq.ttf")) } catch (e: Exception) { FontFamily.Serif } }
+    val sura = remember { QuranFonts.suraNames(ctx) }
+    val indoFont = remember { QuranFonts.indoFamily(ctx) }
 
     LaunchedEffect(surah.number, retry) {
         error = null
@@ -388,9 +387,9 @@ private fun ReadingPage(
     var fams by remember(ed, n) { mutableStateOf<Map<Int, FontFamily>>(emptyMap()) }
     var failed by remember(ed, n) { mutableStateOf<String?>(null) }
     var retry by remember(ed, n) { mutableIntStateOf(0) }
-    val sura = remember { FontFamily(Font("fonts/sura_names.ttf", ctx.assets)) }
-    val indoFace = remember { android.graphics.Typeface.createFromAsset(ctx.assets, "fonts/indopak_nastaleeq.ttf") }
-    val indoFam = remember { FontFamily(indoFace) }
+    val sura = remember { QuranFonts.suraNames(ctx) }
+    val indoFace = remember { QuranFonts.indoTypeface(ctx) }
+    val indoFam = remember { QuranFonts.indoFamily(ctx) }
 
     LaunchedEffect(ed, n, retry) {
         failed = null

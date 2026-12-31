@@ -1,6 +1,7 @@
 package app.naseem.data
 
 import android.content.Context
+import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -34,19 +35,19 @@ class QuranRepo(private val ctx: Context) {
         json
     }
 
-    suspend fun surahs(): List<Surah> {
+    suspend fun surahs(): List<Surah> = withContext(Dispatchers.IO) {
         val arr = cached("surahs.json", "https://api.alquran.cloud/v1/surah").getJSONArray("data")
-        return (0 until arr.length()).map { i ->
+        (0 until arr.length()).map { i ->
             val s = arr.getJSONObject(i)
             Surah(s.getInt("number"), s.getString("name"), s.getString("englishName"), s.optString("englishNameTranslation"), s.getInt("numberOfAyahs"), s.optString("revelationType"))
         }
     }
 
-    suspend fun ayahs(surah: Int): List<Ayah> {
+    suspend fun ayahs(surah: Int): List<Ayah> = withContext(Dispatchers.IO) {
         val data = cached("surah_$surah.json", "https://api.alquran.cloud/v1/surah/$surah/editions/quran-uthmani,en.sahih").getJSONArray("data")
         val ar = data.getJSONObject(0).getJSONArray("ayahs")
         val en = data.getJSONObject(1).getJSONArray("ayahs")
-        return (0 until ar.length()).map { i ->
+        (0 until ar.length()).map { i ->
             var text = ar.getJSONObject(i).getString("text")
             // The Uthmani edition prefixes the first ayah of every surah (except Al-Fatihah and At-Tawbah) with the Bismillah.
             if (i == 0 && surah != 1 && surah != 9) {
@@ -58,11 +59,11 @@ class QuranRepo(private val ctx: Context) {
     }
 
     /** The 604 pages of the Madani Mushaf (Uthmani text with Sahih International), grouped exactly as printed. */
-    suspend fun page(n: Int): List<PageAyah> {
+    suspend fun page(n: Int): List<PageAyah> = withContext(Dispatchers.IO) {
         val data = cached("page_$n.json", "https://api.alquran.cloud/v1/page/$n/editions/quran-uthmani,en.sahih").getJSONArray("data")
         val ar = data.getJSONObject(0).getJSONArray("ayahs")
         val en = data.getJSONObject(1).getJSONArray("ayahs")
-        return (0 until ar.length()).map { i ->
+        (0 until ar.length()).map { i ->
             val a = ar.getJSONObject(i)
             val sr = a.getJSONObject("surah")
             val num = a.getInt("numberInSurah")
@@ -182,6 +183,7 @@ val JuzStart = listOf(
 /** Saved places, stored as one string: "a:2:255" = surah 2 ayah 255, "p:77" = Mushaf page 77. */
 object Bookmarks {
     fun all(raw: String): List<String> = raw.split(';').filter { it.isNotBlank() }
+    fun setOf(raw: String): Set<String> = raw.split(';').filter { it.isNotBlank() }.toHashSet()
     fun has(raw: String, key: String) = key in all(raw)
     fun toggle(raw: String, key: String): String = all(raw).let { l -> (if (key in l) l - key else l + key).joinToString(";") }
 }
@@ -203,8 +205,8 @@ class Recitation(val audioUrl: String, val verses: List<VerseTiming>) {
 object Reciters {
     private const val API = "https://api.quran.com/api/v4"
     val default = Reciter("7", "Mishari Rashid al-`Afasy")
-    private val memory = HashMap<String, Recitation>()
-    private val wordMemory = HashMap<String, List<Pair<Int, String>>>()
+    private val memory = LruCache<String, Recitation>(16)
+    private val wordMemory = LruCache<String, List<Pair<Int, String>>>(64)
     private var cacheDir: File? = null
 
     /** Points the timing cache at the app's files directory; safe to call more than once. */
@@ -249,7 +251,7 @@ object Reciters {
     /** Full-surah audio with verse and word timings. Throws if the network fails and nothing is cached; an empty verse list means that reciter has no timings. */
     suspend fun recitation(reciterId: String, surah: Int): Recitation = withContext(Dispatchers.IO) {
         val key = "$reciterId:$surah"
-        memory[key]?.let { return@withContext it }
+        memory.get(key)?.let { return@withContext it }
         val cache = timingFile(reciterId, surah)
         val cached = cache?.takeIf { it.exists() && it.length() > 0 }?.let { file ->
             runCatching { JSONObject(file.readText()) }.getOrNull()?.takeIf { it.optJSONObject("audio_file") != null }
@@ -277,19 +279,19 @@ object Reciters {
             val to = t.optInt("timestamp_to", segs.maxOfOrNull { it[2] } ?: from)
             VerseTiming(ayah, from, to, segs)
         }.sortedBy { it.from }
-        Recitation(url, verses).also { if (url.isNotBlank()) memory[key] = it }
+        Recitation(url, verses).also { if (url.isNotBlank()) memory.put(key, it) }
     }
 
     /** The words of one ayah (Uthmani, numbered as in the timings), so the recited word can be highlighted. Null if it can't be fetched. */
     suspend fun words(surah: Int, ayah: Int): List<Pair<Int, String>>? = withContext(Dispatchers.IO) {
         val key = "$surah:$ayah"
-        wordMemory[key]?.let { return@withContext it }
+        wordMemory.get(key)?.let { return@withContext it }
         runCatching {
             val arr = JSONObject(Http.get("$API/verses/by_key/$key?words=true&word_fields=text_uthmani")).getJSONObject("verse").getJSONArray("words")
             (0 until arr.length()).mapNotNull { i ->
                 val w = arr.getJSONObject(i)
                 if (w.optString("char_type_name") != "word") null else w.optInt("position") to w.optString("text_uthmani")
-            }.also { if (it.isNotEmpty()) wordMemory[key] = it }
+            }.also { if (it.isNotEmpty()) wordMemory.put(key, it) }
         }.getOrNull()
     }
 }
