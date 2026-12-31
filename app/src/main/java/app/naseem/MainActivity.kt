@@ -1,12 +1,15 @@
 package app.naseem
 
 import android.os.Bundle
+import android.os.PowerManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -50,7 +53,9 @@ import app.naseem.ui.MiniPlayer
 import app.naseem.ui.NaseemTheme
 import app.naseem.ui.Onboarding
 import app.naseem.ui.ProvideGlassTier
+import app.naseem.ui.animatorDurationScale
 import app.naseem.ui.glassTier
+import app.naseem.ui.rememberAnimationsEnabled
 import app.naseem.ui.rememberDockCollapseState
 import app.naseem.ui.screens.AdhkarScreen
 import app.naseem.ui.screens.CalendarScreen
@@ -77,7 +82,43 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        updatePreferredRefreshRate()
         setContent { Root() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updatePreferredRefreshRate()
+    }
+
+    /**
+     * Hints the system compositor to use the highest supported refresh rate at the current resolution.
+     * Leaves the system default alone when battery saver is on or system animations are disabled.
+     */
+    private fun updatePreferredRefreshRate() {
+        runCatching {
+            val powerSave = getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
+            val animationsOn = animatorDurationScale(this) > 0f
+            val desiredModeId = if (powerSave || !animationsOn) {
+                0
+            } else {
+                val d = display ?: return@runCatching
+                val current = d.mode
+                val best = d.supportedModes
+                    .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+                    .maxByOrNull { it.refreshRate }
+                if (best != null && best.modeId != current.modeId && best.refreshRate > current.refreshRate + 0.5f) {
+                    best.modeId
+                } else {
+                    0
+                }
+            }
+            val attrs = window.attributes
+            if (attrs.preferredDisplayModeId != desiredModeId) {
+                attrs.preferredDisplayModeId = desiredModeId
+                window.attributes = attrs
+            }
+        }
     }
 }
 
@@ -150,6 +191,7 @@ fun Root(vm: AppVm = viewModel()) {
             )
 
             val tier = glassTier(st.glassAppearance, st.glassUi)
+            val animations = rememberAnimationsEnabled()
             LiquidGlassHost(
                 modifier = Modifier.fillMaxSize(),
                 settings = GlassSettings(appearance = appearance, haptics = st.haptics),
@@ -189,10 +231,10 @@ fun Root(vm: AppVm = viewModel()) {
                                 AnimatedContent(
                                     targetState = (sub ?: "") + "|" + tab,
                                     transitionSpec = {
-                                        if (tier == GlassTier.Full) {
-                                            (fadeIn(tween(240)) + slideInVertically(tween(280)) { it / 28 }) togetherWith fadeOut(tween(120))
-                                        } else {
-                                            fadeIn(tween(160)) togetherWith fadeOut(tween(90))
+                                        when {
+                                            !animations -> EnterTransition.None togetherWith ExitTransition.None
+                                            tier == GlassTier.Full -> (fadeIn(tween(240)) + slideInVertically(tween(280)) { it / 28 }) togetherWith fadeOut(tween(120))
+                                            else -> fadeIn(tween(160)) togetherWith fadeOut(tween(90))
                                         }
                                     },
                                     label = "screen",
@@ -226,8 +268,8 @@ fun Root(vm: AppVm = viewModel()) {
                 }
                 AnimatedVisibility(
                     visible = fullPlayer && player.active,
-                    enter = slideInVertically(tween(380)) { it } + fadeIn(tween(240)),
-                    exit = slideOutVertically(tween(300)) { it } + fadeOut(tween(200)),
+                    enter = if (animations) slideInVertically(tween(380)) { it } + fadeIn(tween(240)) else EnterTransition.None,
+                    exit = if (animations) slideOutVertically(tween(300)) { it } + fadeOut(tween(200)) else ExitTransition.None,
                 ) {
                     LaunchedEffect(Unit) { vm.ensureReciters() }
                     val recs by vm.reciters.collectAsState()

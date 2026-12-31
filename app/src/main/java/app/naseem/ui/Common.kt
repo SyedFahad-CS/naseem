@@ -1,5 +1,6 @@
 package app.naseem.ui
 
+import android.content.Context
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -173,14 +174,19 @@ fun rememberNow(): State<ZonedDateTime> = rememberClock(60_000L)
 @Composable
 fun rememberSecondNow(): State<ZonedDateTime> = rememberClock(1_000L)
 
+/** Reads Android's animator duration scale (0 when system animations are disabled, 1 at default speed). */
+fun animatorDurationScale(ctx: Context): Float =
+    runCatching { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }
+        .getOrDefault(1f)
+        .coerceAtLeast(0f)
+
 /** System animation setting, off while the screen is paused, for static sky and onboarding scenes in reduced-motion mode. */
 @Composable
 fun rememberAnimationsEnabled(): Boolean {
     val ctx = LocalContext.current
     val resumed by rememberResumed()
-    val systemOn = remember(ctx) {
-        runCatching { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }.getOrDefault(true)
-    }
+    // Re-read on resume so toggling system animations takes effect without restarting the app.
+    val systemOn = remember(ctx, resumed) { animatorDurationScale(ctx) > 0f }
     return resumed && systemOn
 }
 

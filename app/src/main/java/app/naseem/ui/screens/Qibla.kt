@@ -64,6 +64,7 @@ import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
 import app.naseem.ui.PillButton
 import app.naseem.ui.AppPane
+import app.naseem.ui.rememberAnimationsEnabled
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -255,7 +256,8 @@ fun QiblaScreen(s: UserSettings, openSettings: () -> Unit) {
 
             val live = hasCompass && gotReading
             LaunchedEffect(aligned) { if (aligned) haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
-            val glow by animateFloatAsState(if (aligned) 1f else 0f, tween(250), label = "glow")
+            val animations = rememberAnimationsEnabled()
+            val glow = if (animations) animateFloatAsState(if (aligned) 1f else 0f, tween(250), label = "glow").value else if (aligned) 1f else 0f
             val lowAccuracy = live && accuracy <= SensorManager.SENSOR_STATUS_ACCURACY_LOW
 
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(p.surface)) {
