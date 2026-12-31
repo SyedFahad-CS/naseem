@@ -1,7 +1,6 @@
 package app.naseem.ui.screens
 
 import android.content.Context
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -47,6 +46,7 @@ import app.naseem.ui.Eyebrow
 import app.naseem.ui.Haptics
 import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
+import app.naseem.ui.PillButton
 import app.naseem.ui.TopBar
 
 private class Zikr(val id: String, val name: String, val arabic: String, val meaning: String, val defTarget: Int)
@@ -162,7 +162,7 @@ fun TasbeehPane(haptics: Boolean, modifier: Modifier = Modifier) {
         )
     }
 
-    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 16.dp + LocalBottomInset.current), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 24.dp + LocalBottomInset.current), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Chip("After prayer", isGuided) { sel = AFTER; prefs.edit().putString("sel", AFTER).apply() }
             zikrs.forEach { z -> Chip(z.name, sel == z.id) { sel = z.id; prefs.edit().putString("sel", z.id).apply() } }
@@ -198,9 +198,9 @@ fun TasbeehPane(haptics: Boolean, modifier: Modifier = Modifier) {
                     Chip(if (target in targets) "Custom" else "$target", target !in targets) { customText = ""; customOpen = true }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Chip("Undo", false) { undo() }
-                Chip("Reset", false) { reset() }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PillButton("Undo", Modifier.weight(1f), filled = false) { undo() }
+                PillButton("Reset", Modifier.weight(1f), filled = false) { reset() }
             }
             val note = buildString {
                 if (!isGuided && rounds > 0) append("Rounds: $rounds  ·  ")

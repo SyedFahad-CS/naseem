@@ -2,10 +2,8 @@ package app.naseem.ui.screens
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,13 +53,17 @@ import app.naseem.data.DhikrGroup
 import app.naseem.ui.Body
 import app.naseem.ui.Chip
 import app.naseem.ui.Eyebrow
-import app.naseem.ui.FlatCard
 import app.naseem.ui.Haptics
 import app.naseem.ui.Heading
 import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
 import app.naseem.ui.PillButton
 import app.naseem.ui.TopBar
+import dev.liquiddroid.compose.LiquidButton
+import dev.liquiddroid.compose.LiquidPane
+import dev.liquiddroid.compose.LiquidSegments
+import dev.liquiddroid.liquid.ButtonStyle
+import dev.liquiddroid.compose.GlassButtonSize
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -116,21 +118,13 @@ internal fun Bar(fraction: Float, modifier: Modifier = Modifier) {
 
 @Composable
 private fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    val p = LocalPalette.current
-    Row(
-        Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(50)).background(p.surface)
-            .border(BorderStroke(1.dp, p.line), RoundedCornerShape(50)).padding(4.dp),
-    ) {
-        options.forEachIndexed { i, o ->
-            val on = i == selected
-            Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(50)).background(if (on) p.accent else Color.Transparent).clickable { onSelect(i) }.padding(vertical = 10.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(o, color = if (on) p.onAccent else p.muted, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            }
-        }
-    }
+    LiquidSegments(
+        items = options.mapIndexed { i, o -> i to o },
+        selected = selected,
+        onSelected = onSelect,
+        modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
+        height = 44.dp,
+    )
 }
 
 /** One tab for remembrance: guided Adhkar routines and a free Tasbeeh counter. */
@@ -162,19 +156,30 @@ private fun RoutineList(groups: List<DhikrGroup>, open: (String) -> Unit) {
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 24.dp + LocalBottomInset.current),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        itemsIndexed(groups, key = { _, it -> it.id }) { _, grp ->
-            val (a, b) = AdhkarStore.summary(ctx, day, grp)
-            val complete = b > 0 && a >= b
-            FlatCard(Modifier.fillMaxWidth(), onClick = { open(grp.id) }) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(grp.title, color = p.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                            Body(routineHint[grp.id] ?: "${grp.items.size} supplications", muted = true, size = 12)
+        item(key = "groups") {
+            LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                Column(Modifier.fillMaxWidth()) {
+                    groups.forEachIndexed { idx, grp ->
+                        val (a, b) = AdhkarStore.summary(ctx, day, grp)
+                        val complete = b > 0 && a >= b
+                        Column(
+                            Modifier.fillMaxWidth().clickable { open(grp.id) }.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(grp.title, color = p.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                    Body(routineHint[grp.id] ?: "${grp.items.size} supplications", muted = true, size = 12)
+                                }
+                                Text(if (complete) "Done ✓" else if (a > 0) "$a / $b" else "${grp.items.size}", color = if (complete) p.accent else p.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            }
+                            if (a > 0) Bar(a.toFloat() / b)
                         }
-                        Text(if (complete) "Done ✓" else if (a > 0) "$a / $b" else "${grp.items.size}", color = if (complete) p.accent else p.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        if (idx != groups.lastIndex) Box(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp)
+                                .background(p.line.copy(alpha = (p.line.alpha * 0.65f).coerceAtLeast(0.08f))),
+                        )
                     }
-                    if (a > 0) Bar(a.toFloat() / b)
                 }
             }
         }
@@ -189,15 +194,15 @@ private fun RoutineList(groups: List<DhikrGroup>, open: (String) -> Unit) {
 internal fun TapRing(count: Int, total: Int, caption: String, size: Dp, onTap: () -> Unit) {
     val p = LocalPalette.current
     val frac = if (total <= 0) 0f else (count.toFloat() / total).coerceIn(0f, 1f)
-    Box(Modifier.size(size).clip(CircleShape).background(p.surface).clickable(onClick = onTap), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(size)) {
+    LiquidPane(modifier = Modifier.size(size), shape = CircleShape, onClick = onTap) {
+        Canvas(Modifier.fillMaxSize()) {
             val w = 8.dp.toPx()
             val inset = w / 2
             val d = Size(this.size.width - w, this.size.height - w)
             drawArc(color = p.line, startAngle = 0f, sweepAngle = 360f, useCenter = false, topLeft = Offset(inset, inset), size = d, style = Stroke(w))
             if (frac > 0f) drawArc(color = p.accent, startAngle = -90f, sweepAngle = 360f * frac, useCenter = false, topLeft = Offset(inset, inset), size = d, style = Stroke(w, cap = StrokeCap.Round))
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("$count", color = p.text, fontSize = (size.value * 0.30f).sp, fontWeight = FontWeight.Bold)
             Body(caption, muted = true, size = 13)
         }
@@ -269,16 +274,19 @@ private fun Session(g: DhikrGroup, haptics: Boolean, close: () -> Unit) {
             Bar(if (total == 0) 0f else done.toFloat() / total)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Body(if (allDone) "All ${g.items.size} complete" else "${at + 1} of ${g.items.size}", Modifier.weight(1f), muted = true, size = 13)
-                Text(
-                    "Undo", color = if (log.isEmpty()) p.muted.copy(alpha = 0.5f) else p.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = log.isNotEmpty()) { undo() }.padding(horizontal = 8.dp, vertical = 4.dp),
+                LiquidButton(
+                    title = "Undo",
+                    onClick = { undo() },
+                    enabled = log.isNotEmpty(),
+                    style = ButtonStyle.Regular,
+                    size = GlassButtonSize.Small,
                 )
             }
         }
         if (allDone) {
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
-                FlatCard(Modifier.fillMaxWidth()) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(16.dp)) {
                         Text("Alhamdulillah", color = p.accent, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                         Body("You finished ${g.title.lowercase()}. May Allah accept it.", muted = true)
                         PillButton("Done", filled = true) { close() }
@@ -299,7 +307,7 @@ private fun Session(g: DhikrGroup, haptics: Boolean, close: () -> Unit) {
                     if (d.source.isNotBlank()) Box(Modifier.weight(1f)) { Eyebrow(d.source) }
                     if (!d.verified) Text(
                         "to be verified", color = p.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.border(BorderStroke(1.dp, p.line), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 3.dp),
+                        modifier = Modifier.clip(RoundedCornerShape(50)).background(p.accent.copy(alpha = 0.12f)).padding(horizontal = 8.dp, vertical = 3.dp),
                     )
                 }
             }
