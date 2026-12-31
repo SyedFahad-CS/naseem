@@ -12,9 +12,7 @@ import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -114,7 +112,7 @@ fun ShareCardDialog(surahName: String, surah: Int, ayah: Int, arabic: String, tr
     val canImage = hasFileProvider(ctx)
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(24.dp)).padding(16.dp),
+            Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(

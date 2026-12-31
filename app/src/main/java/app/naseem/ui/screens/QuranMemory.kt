@@ -50,12 +50,12 @@ import app.naseem.data.UserSettings
 import app.naseem.ui.Body
 import app.naseem.ui.Chip
 import app.naseem.ui.Eyebrow
-import app.naseem.ui.FlatCard
 import app.naseem.ui.Haptics
 import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
 import app.naseem.ui.PillButton
 import app.naseem.ui.TopBar
+import dev.liquiddroid.compose.LiquidPane
 import java.time.LocalDate
 
 private data class QItem(val s: Int, val a: Int, val retry: Boolean)
@@ -102,8 +102,8 @@ fun MemoryScreen(vm: AppVm, s: UserSettings, repo: QuranRepo, back: () -> Unit) 
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                FlatCard(Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                         Stat("${items.size}", "In memory")
                         Stat("$dueCount", "Due today")
                         Stat("$strong", "Well known")
@@ -134,8 +134,8 @@ fun MemoryScreen(vm: AppVm, s: UserSettings, repo: QuranRepo, back: () -> Unit) 
                 items(grouped.keys.sorted(), key = { it }) { sn ->
                     val rows = grouped[sn].orEmpty()
                     val due = rows.count { it.isDue(today) }
-                    FlatCard(Modifier.fillMaxWidth()) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                    LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("$sn. ${names[sn]?.english ?: "Surah $sn"}", color = p.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                 Body("${ranges(rows)} · ${rows.size} ayah${if (rows.size == 1) "" else "s"}", muted = true, size = 12)
@@ -195,8 +195,8 @@ private fun Review(vm: AppVm, s: UserSettings, repo: QuranRepo, session: ReviewS
         if (done) {
             TopBar("Review complete", close)
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                FlatCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("${session.remembered}", color = p.text, fontSize = 48.sp, fontWeight = FontWeight.Bold)
                         Body("of ${session.total} ayah${if (session.total == 1) "" else "s"} recalled", muted = true)
                         if (session.again > 0) Body("${session.again} will come back tomorrow.", muted = true, size = 13)
@@ -221,8 +221,8 @@ private fun Review(vm: AppVm, s: UserSettings, repo: QuranRepo, session: ReviewS
         TopBar("$name · ${item.s}:${item.a}", close)
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Body("${session.pos + 1} of ${session.queue.size}", muted = true, size = 12)
-            FlatCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Eyebrow("Recite from memory")
                     Body("Say this ayah aloud, then reveal it to check yourself.", muted = true, size = 14)
                     if (hint) {
@@ -241,7 +241,7 @@ private fun Review(vm: AppVm, s: UserSettings, repo: QuranRepo, session: ReviewS
                     } else {
                         // the text stays hidden behind a solid cover until you choose to reveal it
                         Box(
-                            Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(14.dp)).background(p.surface2).border(BorderStroke(1.dp, p.line), RoundedCornerShape(14.dp)),
+                            Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(14.dp)).background(p.surface2),
                             contentAlignment = Alignment.Center,
                         ) { Body("Hidden", muted = true, size = 14) }
                     }
@@ -291,7 +291,7 @@ fun AddToMemorySheet(vm: AppVm, surah: Int, ayah: Int, total: Int, onDone: () ->
     val max = total.coerceAtLeast(1)
     Dialog(onDismissRequest = onDone) {
         Column(
-            Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(24.dp)).padding(18.dp),
+            Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Add to memory", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)

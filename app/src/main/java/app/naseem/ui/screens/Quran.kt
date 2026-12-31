@@ -5,7 +5,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -109,7 +108,6 @@ import app.naseem.data.UserSettings
 import app.naseem.ui.Body
 import app.naseem.ui.Chip
 import app.naseem.ui.Eyebrow
-import app.naseem.ui.FlatCard
 import app.naseem.ui.Heading
 import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
@@ -145,7 +143,7 @@ private fun AyahActions(title: String, arabic: String, translation: String, mark
     if (memo || card) return
     val text = arabic + "\n\n" + translation + "\n— " + title
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(24.dp)).padding(14.dp)) {
+        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).padding(14.dp)) {
             Text(title, color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
             ActionRow("Play from here") { onPlay(); onDismiss() }
             ActionRow("Tafsir") { onTafsir(); onDismiss() }

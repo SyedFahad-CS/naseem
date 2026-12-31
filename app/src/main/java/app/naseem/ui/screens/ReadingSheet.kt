@@ -1,9 +1,7 @@
 package app.naseem.ui.screens
 
 import android.graphics.Typeface
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import dev.liquiddroid.compose.LiquidSegments
 import dev.liquiddroid.compose.material3.ModalBottomSheet
 import dev.liquiddroid.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -225,15 +224,13 @@ fun ReadingSheet(vm: AppVm, s: UserSettings, repo: QuranRepo, onEdition: ((Musha
 
 @Composable
 private fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    val p = LocalPalette.current
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(p.surface2).padding(4.dp)) {
-        options.forEachIndexed { i, t ->
-            Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(50)).background(if (i == selected) p.bg else androidx.compose.ui.graphics.Color.Transparent).clickable { onSelect(i) }.padding(vertical = 11.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text(t, color = if (i == selected) p.text else p.muted, fontWeight = FontWeight.SemiBold, fontSize = 15.sp) }
-        }
-    }
+    LiquidSegments(
+        items = options.mapIndexed { i, t -> i to t },
+        selected = selected,
+        onSelected = onSelect,
+        modifier = Modifier.fillMaxWidth(),
+        height = 44.dp,
+    )
 }
 
 @Composable
@@ -251,15 +248,15 @@ private fun Stepper(label: String, value: Int, max: Int = 10, onChange: (Int) ->
 private fun Choice(title: String, sub: String, on: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(BorderStroke(if (on) 1.5.dp else 1.dp, if (on) p.accent else p.line), RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(16.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (on) p.accent.copy(alpha = 0.14f) else p.surface2).clickable(onClick = onClick).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, color = p.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text(sub, color = p.muted, fontSize = 13.sp)
         }
-        Box(Modifier.size(22.dp).clip(RoundedCornerShape(50)).border(BorderStroke(2.dp, if (on) p.accent else p.line), RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
-            if (on) Box(Modifier.size(10.dp).clip(RoundedCornerShape(50)).background(p.accent))
+        Box(Modifier.size(22.dp).clip(RoundedCornerShape(50)).background(if (on) p.accent else p.muted.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+            if (on) Box(Modifier.size(10.dp).clip(RoundedCornerShape(50)).background(p.onAccent))
         }
     }
 }

@@ -1,17 +1,17 @@
 package app.naseem.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -37,12 +37,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -67,10 +63,10 @@ import app.naseem.data.UserSettings
 import app.naseem.ui.Body
 import app.naseem.ui.Chip
 import app.naseem.ui.Eyebrow
-import app.naseem.ui.FlatCard
 import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
 import app.naseem.ui.PillButton
+import dev.liquiddroid.compose.LiquidPane
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -234,103 +230,125 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
                     val savedPg = MushafPrefs.lastPage(ctx, edition).takeIf { it > 0 } ?: (if (edition.pages == 604) s.quranPage else 1)
                     val showPage = pageMode && printed
                     val started = s.quranSurah != 1 || s.quranAyah > 1 || s.quranPage > 1 || savedPg > 1
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(24.dp)).padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(p.surface2), contentAlignment = Alignment.Center) { QIcon(QI.BOOK, p.muted, 26.dp) }
-                        Column(Modifier.weight(1f)) {
-                            Eyebrow(if (started) "Continue reading" else "Begin reading")
-                            Text(if (showPage) "Page ${savedPg.coerceIn(1, edition.pages)}" else (last?.english ?: "Al-Fatihah"), color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            Text(if (showPage) "${edition.label.substringBefore(" ·")} Mushaf" else "Ayah No. ${s.quranAyah.coerceAtLeast(1)}", color = p.muted, fontSize = 13.sp)
-                        }
-                        Box(
-                            Modifier.clip(RoundedCornerShape(50)).background(p.accent).clickable {
+                    LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(p.accent.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) { QIcon(QI.BOOK, p.accent, 26.dp) }
+                            Column(Modifier.weight(1f)) {
+                                Eyebrow(if (started) "Continue reading" else "Begin reading")
+                                Text(if (showPage) "Page ${savedPg.coerceIn(1, edition.pages)}" else (last?.english ?: "Al-Fatihah"), color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                Text(if (showPage) "${edition.label.substringBefore(" ·")} Mushaf" else "Ayah No. ${s.quranAyah.coerceAtLeast(1)}", color = p.muted, fontSize = 13.sp)
+                            }
+                            PillButton("Read") {
                                 if (showPage) openPage = savedPg.coerceIn(1, edition.pages)
                                 else if (last != null) { if (pageMode) { readAt = s.quranAyah.coerceAtLeast(1); readSurah = last } else { openAt = s.quranAyah; open = last } }
-                            }.padding(horizontal = 20.dp, vertical = 11.dp),
-                        ) { Text("Read", color = p.onAccent, fontWeight = FontWeight.Bold) }
+                            }
+                        }
                     }
                 }
                 if (due.due > 0) item(key = "due", span = { GridItemSpan(maxLineSpan) }) {
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(p.accent.copy(alpha = 0.12f)).clickable { memory = true }.padding(horizontal = 16.dp, vertical = 11.dp)) {
-                        Text("${due.due} ayah${if (due.due == 1) "" else "s"} to review today", color = p.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                        Text("Review ›", color = p.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(50), onClick = { memory = true }) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${due.due} ayah${if (due.due == 1) "" else "s"} to review today", color = p.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                            Text("Review ›", color = p.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        }
                     }
                 }
                 item(key = "mode", span = { GridItemSpan(maxLineSpan) }) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ModeSwitch(pageMode, Modifier.weight(1f)) { page -> vm.edit { it[Keys.QURAN_MODE] = if (page) 1 else 0 } }
-                        Box(Modifier.size(48.dp).clip(CircleShape).border(BorderStroke(1.dp, p.line), CircleShape).clickable { showSettings = true }, contentAlignment = Alignment.Center) { QIcon(QI.SLIDERS, p.text, 22.dp) }
+                        QIconButton(QI.SLIDERS, "Reading settings", size = 48.dp) { showSettings = true }
                     }
                 }
-                item(key = "tabs", span = { GridItemSpan(maxLineSpan) }) { PillTabs(listOf("Surah", "Juz", "Page", "Bookmarks", "Memory"), tab) { tab = it } }
+                item(key = "tabs", span = { GridItemSpan(maxLineSpan) }) { PillTabs(listOf("Surah", "Juz", "Page", "Saved", "Memory"), tab) { tab = it } }
                 notice?.let { n -> item(key = "notice", span = { GridItemSpan(maxLineSpan) }) { Body(n, muted = true, size = 13) } }
 
                 when (tab) {
                     0 -> {
                         item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
-                            Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.surface2).padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                QIcon(QI.SEARCH, p.muted, 20.dp)
-                                BasicTextField(
-                                    value = query, onValueChange = { query = it }, singleLine = true,
-                                    textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent), modifier = Modifier.weight(1f),
-                                    decorationBox = { inner -> if (query.isEmpty()) Text("Search surah by name or number", color = p.muted, fontSize = 16.sp); inner() },
-                                )
+                            LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    QIcon(QI.SEARCH, p.muted, 20.dp)
+                                    BasicTextField(
+                                        value = query, onValueChange = { query = it }, singleLine = true,
+                                        textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent), modifier = Modifier.weight(1f),
+                                        decorationBox = { inner -> if (query.isEmpty()) Text("Search surah by name or number", color = p.muted, fontSize = 16.sp); inner() },
+                                    )
+                                }
                             }
                         }
                         item(key = "versesearch", span = { GridItemSpan(maxLineSpan) }) {
-                            Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { searching = true }.drawBehind {
-                                    drawRoundRect(p.line, cornerRadius = CornerRadius(14.dp.toPx()), style = Stroke(1.2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))))
-                                }.padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                QIcon(QI.SEARCH, p.accent, 16.dp)
-                                Text("Search verses by word", color = p.muted, fontSize = 15.sp)
+                            LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), onClick = { searching = true }) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    QIcon(QI.SEARCH, p.accent, 16.dp)
+                                    Text("Search verses by word", color = p.muted, fontSize = 15.sp)
+                                }
                             }
                         }
                         if (jump != null) {
                             val js = list.getOrNull(jump.first - 1)
                             if (js != null && jump.second in 1..js.ayahs) item(key = "jump", span = { GridItemSpan(maxLineSpan) }) {
-                                FlatCard(Modifier.fillMaxWidth(), onClick = { openAyah(js, jump.second) }) { Column { Body("Go to", muted = true, size = 12); Body("${js.english} · ayah ${jump.second}") } }
+                                LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), onClick = { openAyah(js, jump.second) }) {
+                                    Column(Modifier.fillMaxWidth().padding(16.dp)) { Body("Go to", muted = true, size = 12); Body("${js.english} · ayah ${jump.second}") }
+                                }
                             }
                         }
-                        items(shown, key = { "s${it.number}" }, span = { GridItemSpan(maxLineSpan) }) { sr ->
-                            Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).border(BorderStroke(1.dp, p.line), RoundedCornerShape(20.dp)).clickable { openAyah(sr, 0) }.padding(horizontal = 12.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Box(
-                                    Modifier.size(44.dp).clip(CircleShape).background(p.surface2).clickable {
-                                        vm.player.play(sr.number, sr.english, 1, sr.ayahs, reciter)
-                                    },
-                                    contentAlignment = Alignment.Center,
-                                ) { QIcon(QI.PLAY, p.text, 20.dp) }
-                                Column(Modifier.weight(1f)) {
-                                    Text("${sr.number}. ${sr.english}", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("${sr.meaning} · ${sr.ayahs} Ayahs", color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("surah", fontFamily = sura, fontSize = 26.sp, color = p.muted)
-                                    Text(" ${sr.number}", color = p.muted, fontSize = 18.sp)
+                        items(shown.chunked(8), key = { chunk -> "sg${chunk.first().number}" }, span = { GridItemSpan(maxLineSpan) }) { chunk ->
+                            LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                                Column(Modifier.fillMaxWidth()) {
+                                    chunk.forEachIndexed { idx, sr ->
+                                        Row(
+                                            Modifier.fillMaxWidth().clickable { openAyah(sr, 0) }.padding(horizontal = 10.dp, vertical = 9.dp),
+                                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            QIconButton(QI.PLAY, "Play ${sr.english}", tint = p.text, size = 40.dp) {
+                                                vm.player.play(sr.number, sr.english, 1, sr.ayahs, reciter)
+                                            }
+                                            Column(Modifier.weight(1f)) {
+                                                Text("${sr.number}. ${sr.english}", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text("${sr.meaning} · ${sr.ayahs} Ayahs", color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text("surah", fontFamily = sura, fontSize = 26.sp, color = p.muted)
+                                                Text(" ${sr.number}", color = p.muted, fontSize = 18.sp)
+                                            }
+                                        }
+                                        if (idx != chunk.lastIndex) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(1.dp).background(p.line.copy(alpha = (p.line.alpha * 0.65f).coerceAtLeast(0.08f))))
+                                    }
                                 }
                             }
                         }
                     }
-                    1 -> items((1..30).toList(), key = { "j$it" }, span = { GridItemSpan(2) }) { j ->
-                        val (sn, an) = JuzStart[j - 1]
-                        val sr = list.getOrNull(sn - 1)
-                        Column(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).border(BorderStroke(1.dp, p.line), RoundedCornerShape(18.dp)).clickable { if (sr != null) openAyah(sr, an) }.padding(vertical = 12.dp, horizontal = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text("JUZ", color = p.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                            Text("$j", color = p.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                            Text(sr?.english.orEmpty(), color = p.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    1 -> items((1..30).toList().chunked(9), key = { "jg${it.first()}" }, span = { GridItemSpan(maxLineSpan) }) { chunk ->
+                        LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp)) {
+                                chunk.chunked(3).forEachIndexed { rowIdx, rowJuz ->
+                                    Row(Modifier.fillMaxWidth()) {
+                                        rowJuz.forEach { j ->
+                                            val (sn, an) = JuzStart[j - 1]
+                                            val sr = list.getOrNull(sn - 1)
+                                            Column(
+                                                Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable { if (sr != null) openAyah(sr, an) }.padding(vertical = 12.dp, horizontal = 4.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
+                                            ) {
+                                                Text("JUZ", color = p.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                                                Text("$j", color = p.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                                                Text(sr?.english.orEmpty(), color = p.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                        }
+                                        repeat(3 - rowJuz.size) { Spacer(Modifier.weight(1f)) }
+                                    }
+                                    if (rowIdx != chunk.chunked(3).lastIndex) Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(1.dp).background(p.line.copy(alpha = (p.line.alpha * 0.6f).coerceAtLeast(0.08f))))
+                                }
+                            }
                         }
                     }
                     2 -> {
@@ -342,28 +360,42 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
                         }
                         item(key = "pgo", span = { GridItemSpan(maxLineSpan) }) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                BasicTextField(
-                                    value = typedPage, onValueChange = { v -> if (v.length <= 3 && v.all { it.isDigit() }) typedPage = v }, singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent),
-                                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).border(BorderStroke(1.dp, p.line), RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
-                                    decorationBox = { inner -> if (typedPage.isEmpty()) Text("Go to page (1–${edition.pages})", color = p.muted, fontSize = 16.sp); inner() },
-                                )
+                                LiquidPane(modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) {
+                                    BasicTextField(
+                                        value = typedPage, onValueChange = { v -> if (v.length <= 3 && v.all { it.isDigit() }) typedPage = v }, singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent),
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                        decorationBox = { inner -> if (typedPage.isEmpty()) Text("Go to page (1–${edition.pages})", color = p.muted, fontSize = 16.sp); inner() },
+                                    )
+                                }
                                 PillButton("Open page") { typedPage.toIntOrNull()?.takeIf { it in 1..edition.pages }?.let { vm.edit { e -> e[Keys.QURAN_MODE] = 1 }; openPage = it } }
                             }
                         }
-                        items((1..edition.pages).toList(), key = { "pg$it" }) { n ->
-                            Box(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(BorderStroke(1.dp, if (n == s.quranPage) p.accent else p.line), RoundedCornerShape(12.dp)).clickable { vm.edit { e -> e[Keys.QURAN_MODE] = 1 }; openPage = n }.padding(vertical = 11.dp),
-                                contentAlignment = Alignment.Center,
-                            ) { Text("$n", color = if (n == s.quranPage) p.accent else p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                        items((1..edition.pages).toList().chunked(18), key = { "pg${it.first()}" }, span = { GridItemSpan(maxLineSpan) }) { chunk ->
+                            LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
+                                    chunk.chunked(6).forEach { rowPg ->
+                                        Row(Modifier.fillMaxWidth()) {
+                                            rowPg.forEach { n ->
+                                                Box(
+                                                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (n == s.quranPage) p.accent.copy(alpha = 0.16f) else Color.Transparent)
+                                                        .clickable { vm.edit { e -> e[Keys.QURAN_MODE] = 1 }; openPage = n }.padding(vertical = 11.dp),
+                                                    contentAlignment = Alignment.Center,
+                                                ) { Text("$n", color = if (n == s.quranPage) p.accent else p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                                            }
+                                            repeat(6 - rowPg.size) { Spacer(Modifier.weight(1f)) }
+                                        }
+                                    }
+                                }
+                            }
                         }
                         item(key = "pnote", span = { GridItemSpan(maxLineSpan) }) { Body("Page view shows the Quran exactly as printed. Pinch to zoom.", muted = true, size = 13) }
                     }
                     3 -> bookmarkItems(vm, s, repo, list, { sr, an -> openAyah(sr, an) }, { pg -> vm.edit { e -> e[Keys.QURAN_MODE] = 1 }; openPage = pg })
                     else -> item(key = "memory", span = { GridItemSpan(maxLineSpan) }) {
-                        FlatCard(Modifier.fillMaxWidth(), onClick = { memory = true }) {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), onClick = { memory = true }) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Eyebrow("Hifz memory")
                                 Text("${due.total} ayahs in memory · ${due.due} due today", color = p.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                 Body("Add ayahs with the + on any verse, then review them on a 1, 3, 7, 14, 30 and 60 day schedule.", muted = true, size = 13)

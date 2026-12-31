@@ -1,8 +1,6 @@
 package app.naseem.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,9 +50,9 @@ import app.naseem.data.UserSettings
 import app.naseem.ui.Body
 import app.naseem.ui.Chip
 import app.naseem.ui.Eyebrow
-import app.naseem.ui.FlatCard
 import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
+import dev.liquiddroid.compose.LiquidPane
 import kotlinx.coroutines.CancellationException
 
 /** Searchable list of options (translations or tafsirs), grouped by language with English first. */
@@ -68,11 +66,11 @@ private fun OptionDialog(title: String, options: List<TrOption>?, failed: Boolea
         f.groupBy { it.lang.replaceFirstChar { c -> c.uppercase() } }.toSortedMap(compareBy<String> { if (it.equals("English", ignoreCase = true)) 0 else 1 }.thenBy { it })
     }
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(24.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             BasicTextField(
                 value = q, onValueChange = { q = it }, singleLine = true, textStyle = TextStyle(color = p.text, fontSize = 15.sp), cursorBrush = SolidColor(p.accent),
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).border(BorderStroke(1.dp, p.line), RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 10.dp),
                 decorationBox = { inner -> if (q.isEmpty()) Text("Search name or language", color = p.muted, fontSize = 15.sp); inner() },
             )
             if (options == null && !failed) Body("Loading…", muted = true)
@@ -171,8 +169,8 @@ fun TafsirScreen(vm: AppVm, s: UserSettings, repo: QuranRepo, surahs: List<Surah
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            FlatCard(Modifier.fillMaxWidth()) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val a = ayah
                     if (a == null) Body("Loading ayah…", muted = true) else {
                         Text(a.arabic, color = p.text, fontSize = s.quranFont.sp, lineHeight = (s.quranFont * 1.85f).sp, textAlign = TextAlign.End, fontFamily = FontFamily.Serif, modifier = Modifier.fillMaxWidth())
@@ -208,8 +206,8 @@ private fun BookmarkRow(repo: QuranRepo, surah: Surah?, sn: Int, an: Int, onOpen
     LaunchedEffect(sn, an) {
         try { ayah = repo.ayahs(sn).getOrNull(an - 1) } catch (e: CancellationException) { throw e } catch (e: Exception) { }
     }
-    FlatCard(Modifier.fillMaxWidth(), onClick = onOpen) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), onClick = onOpen) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${surah?.english ?: "Surah $sn"} · $sn:$an", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Chip("Remove", false, onRemove)
@@ -258,8 +256,8 @@ fun LazyGridScope.bookmarkItems(vm: AppVm, s: UserSettings, repo: QuranRepo, sur
     if (pageMarks.isNotEmpty()) {
         item(key = "bh_pages", span = { GridItemSpan(maxLineSpan) }) { Eyebrow("Pages  ·  ${pageMarks.size}") }
         gridItems(pageMarks.sortedBy { it.second }, key = { "bp_${it.first}" }, span = { GridItemSpan(maxLineSpan) }) { (m, pn) ->
-            FlatCard(Modifier.fillMaxWidth(), onClick = { openPage(pn.coerceIn(1, 604)) }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), onClick = { openPage(pn.coerceIn(1, 604)) }) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Page $pn", color = LocalPalette.current.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         Body("Uthmani Mushaf", muted = true, size = 12)

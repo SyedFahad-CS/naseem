@@ -1,7 +1,5 @@
 package app.naseem.ui.screens
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -38,11 +36,11 @@ import app.naseem.data.SearchHit
 import app.naseem.data.Surah
 import app.naseem.data.UserSettings
 import app.naseem.ui.Body
-import app.naseem.ui.FlatCard
 import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
 import app.naseem.ui.PillButton
 import app.naseem.ui.TopBar
+import dev.liquiddroid.compose.LiquidPane
 import kotlinx.coroutines.delay
 
 /** Search the Quran by word (Arabic or English), like the "Search verses" button of the web app. Tapping a result opens the reader there. */
@@ -95,12 +93,17 @@ fun QuranSearchScreen(vm: AppVm, s: UserSettings, repo: QuranRepo, open: (surah:
 
     Column(Modifier.fillMaxSize()) {
         TopBar("Search verses", back)
-        BasicTextField(
-            value = query, onValueChange = { query = it }, singleLine = true,
-            textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent),
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(50)).border(BorderStroke(1.dp, p.line), RoundedCornerShape(50)).padding(horizontal = 18.dp, vertical = 12.dp),
-            decorationBox = { inner -> if (query.isEmpty()) Text("Search a word or phrase, Arabic or English", color = p.muted, fontSize = 16.sp); inner() },
-        )
+        LiquidPane(
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp).fillMaxWidth(),
+            shape = RoundedCornerShape(50),
+        ) {
+            BasicTextField(
+                value = query, onValueChange = { query = it }, singleLine = true,
+                textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+                decorationBox = { inner -> if (query.isEmpty()) Text("Search a word or phrase, Arabic or English", color = p.muted, fontSize = 16.sp); inner() },
+            )
+        }
         when {
             query.trim().length < 2 -> Body("Type at least two letters.", Modifier.padding(horizontal = 20.dp), muted = true)
             error != null && hits.isEmpty() -> Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -116,8 +119,8 @@ fun QuranSearchScreen(vm: AppVm, s: UserSettings, repo: QuranRepo, open: (surah:
                 itemsIndexed(hits, key = { i, h -> "${h.surah}:${h.ayah}:$i" }) { i, h ->
                     if (i == hits.size - 1 && page < totalPages && !loading) more++
                     val name = surahs.getOrNull(h.surah - 1)?.english ?: "Surah ${h.surah}"
-                    FlatCard(Modifier.fillMaxWidth(), onClick = { open(h.surah, h.ayah) }) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), onClick = { open(h.surah, h.ayah) }) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("$name · ${h.surah}:${h.ayah}", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             Text(
                                 QuranSearch.highlight(h.text, p.accent), color = p.text, fontSize = 22.sp, lineHeight = 38.sp,

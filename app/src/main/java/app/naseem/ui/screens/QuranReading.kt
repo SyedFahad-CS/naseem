@@ -80,6 +80,7 @@ import app.naseem.ui.Body
 import app.naseem.ui.Chip
 import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
+import dev.liquiddroid.compose.LiquidPane
 import app.naseem.ui.PillButton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -240,21 +241,23 @@ internal fun ReadingFlow(
                     val chunks = remember(list) { list?.chunked(CH) ?: emptyList() }
                     LazyColumn(state = state, contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 28.dp + LocalBottomInset.current + (if (selected != null) 80.dp else 0.dp))) {
                         item(key = "head") {
-                            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(24.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(24.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                    val gold = if (p.dark) Color(0xFFE8D7A5) else Color(0xFF5D4A22)
-                                    Row {
-                                        Text("surah", fontFamily = sura, fontSize = 34.sp, color = gold)
-                                        Text("  " + surah.number.toString().padStart(3, '0'), fontFamily = sura, fontSize = 34.sp, color = gold)
+                            LiquidPane(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), shape = RoundedCornerShape(24.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                        val gold = if (p.dark) Color(0xFFE8D7A5) else Color(0xFF5D4A22)
+                                        Row {
+                                            Text("surah", fontFamily = sura, fontSize = 34.sp, color = gold)
+                                            Text("  " + surah.number.toString().padStart(3, '0'), fontFamily = sura, fontSize = 34.sp, color = gold)
+                                        }
+                                        Column {
+                                            Text(surah.english, color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                            Text(surah.meaning, color = p.muted, fontSize = 13.sp)
+                                        }
                                     }
-                                    Column {
-                                        Text(surah.english, color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                                        Text(surah.meaning, color = p.muted, fontSize = 13.sp)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Chip("Arabic", !translationView) { translationView = false }
+                                        Chip("Translation", translationView) { translationView = true }
                                     }
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Chip("Arabic", !translationView) { translationView = false }
-                                    Chip("Translation", translationView) { translationView = true }
                                 }
                             }
                         }
@@ -309,7 +312,7 @@ internal fun ReadingFlow(
             val marked = Bookmarks.has(s.bookmarks, key)
             Row(
                 Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp + LocalBottomInset.current, start = 12.dp, end = 12.dp).fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(22.dp)).padding(horizontal = 6.dp, vertical = 6.dp),
+                    .clip(RoundedCornerShape(22.dp)).background(p.surface).padding(horizontal = 6.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(Modifier.padding(start = 10.dp).weight(1.1f)) { Text("${surah.english} ${surah.number}:$sel", color = p.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2) }

@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -22,9 +24,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.naseem.ui.Body
 import app.naseem.ui.Eyebrow
-import app.naseem.ui.FlatCard
 import app.naseem.ui.LocalPalette
 import app.naseem.ui.PillButton
+import dev.liquiddroid.compose.LiquidPane
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
@@ -116,8 +118,8 @@ fun OfflineCard(repo: QuranRepo, modifier: Modifier = Modifier) {
         }
     }
 
-    FlatCard(modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LiquidPane(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Eyebrow("Offline")
             Body("Save Quran text offline", size = 17)
             Body("$saved of 114 surahs saved · $savedPages of 604 Mushaf pages saved", muted = true, size = 13)

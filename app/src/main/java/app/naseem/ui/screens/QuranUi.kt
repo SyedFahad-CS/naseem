@@ -1,9 +1,7 @@
 package app.naseem.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,11 +27,15 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.naseem.ui.LocalPalette
+import dev.liquiddroid.compose.LiquidIconButton
+import dev.liquiddroid.compose.LiquidSegments
 
 /** The small line icons of the original Quran tab, drawn rather than imported so they match its stroke weight. */
 enum class QI { BACK, PLAY, PAUSE, BOOKMARK, BOOKMARK_ON, PLUS, NOTE, SHARE, SLIDERS, SEARCH, BOOK, CLOSE, LOCATE, EYE_OFF }
@@ -88,8 +90,11 @@ private fun DrawScope.drawQI(kind: QI, c: Color) {
 
 @Composable
 fun QIconButton(kind: QI, desc: String, tint: Color = LocalPalette.current.text, size: Dp = 40.dp, onClick: () -> Unit) {
-    val p = LocalPalette.current
-    Box(Modifier.size(size).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) { QIcon(kind, tint, 22.dp) }
+    LiquidIconButton(
+        onClick = onClick,
+        modifier = Modifier.semantics { contentDescription = desc },
+        size = size,
+    ) { QIcon(kind, tint, 22.dp) }
 }
 
 /** The reader's top bar: back, a title with a one-line subtitle, and the actions on the right. */
@@ -107,33 +112,26 @@ fun QuranBar(title: String, sub: String, onBack: () -> Unit, actions: @Composabl
     Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
 }
 
-/** The original's two-way switch: "Verse by verse | Reading". [pageMode] true selects the right-hand side. */
+/** The two-way switch: "Verse by verse | Reading". [pageMode] true selects the right-hand side. */
 @Composable
 fun ModeSwitch(pageMode: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
-    val p = LocalPalette.current
-    val shape = RoundedCornerShape(50)
-    Row(modifier.clip(shape).border(BorderStroke(1.dp, p.line), shape).padding(4.dp)) {
-        listOf(false to "Verse by verse", true to "Reading").forEach { (page, label) ->
-            val on = pageMode == page
-            Box(
-                Modifier.weight(1f).clip(shape).background(if (on) p.accent else Color.Transparent).clickable { if (!on) onChange(page) }.padding(vertical = 11.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text(label, color = if (on) p.onAccent else p.muted, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium) }
-        }
-    }
+    LiquidSegments(
+        items = listOf(false to "Verse by verse", true to "Reading"),
+        selected = pageMode,
+        onSelected = { if (it != pageMode) onChange(it) },
+        modifier = modifier,
+        height = 42.dp,
+    )
 }
 
-/** Pill tabs (Surah / Juz / Page / Bookmarks / Memory). */
+/** Pill tabs (Surah / Juz / Page / Saved / Memory). */
 @Composable
 fun PillTabs(labels: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
-    val p = LocalPalette.current
-    val shape = RoundedCornerShape(50)
-    Row(modifier.clip(shape).border(BorderStroke(1.dp, p.line), shape).padding(4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        labels.forEachIndexed { i, n ->
-            val on = i == selected
-            Box(Modifier.weight(if (on) 1.25f else 1f).clip(shape).background(if (on) p.accent else Color.Transparent).clickable { onSelect(i) }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                Text(n, color = if (on) p.onAccent else p.muted, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1)
-            }
-        }
-    }
+    LiquidSegments(
+        items = labels.mapIndexed { i, n -> i to n },
+        selected = selected,
+        onSelected = onSelect,
+        modifier = modifier,
+        height = 42.dp,
+    )
 }

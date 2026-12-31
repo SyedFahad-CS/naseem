@@ -79,6 +79,7 @@ import app.naseem.ui.Body
 import app.naseem.ui.Chip
 import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
+import dev.liquiddroid.compose.LiquidButton
 import app.naseem.ui.PillButton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -235,7 +236,7 @@ private fun PagerScreen(
             val sr = surahs.getOrNull(sel.first - 1)
             Row(
                 Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp + LocalBottomInset.current, start = 12.dp, end = 12.dp).fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(22.dp)).padding(horizontal = 6.dp, vertical = 6.dp),
+                    .clip(RoundedCornerShape(22.dp)).background(p.surface).padding(horizontal = 6.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(Modifier.padding(start = 10.dp).weight(1.1f)) {
@@ -403,7 +404,7 @@ private fun MushafPageView(
             Modifier.fillMaxSize().horizontalScroll(hScroll).verticalScroll(rememberScrollState()).padding(bottom = 24.dp + LocalBottomInset.current),
         ) {
           Column(Modifier.width(boxW * zoom).padding(horizontal = 16.dp)) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(20.dp)).padding(horizontal = 12.dp, vertical = 14.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(p.surface).padding(horizontal = 12.dp, vertical = 14.dp)) {
                 val surahName = pg.lines.lastOrNull()?.lastOrNull()?.surah ?: 0
                 Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) {
                     Text(if (pg.juz > 0) "Juz ${pg.juz}" else "", color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -461,9 +462,10 @@ private fun MushafPageView(
 @Composable
 private fun NavBtn(label: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(16.dp)
-    Box(
-        modifier.clip(shape).border(BorderStroke(1.dp, p.line), shape).then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 13.dp),
-        contentAlignment = Alignment.Center,
-    ) { Text(label, color = if (enabled) p.text else p.muted.copy(alpha = 0.4f), fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
+    LiquidButton(
+        title = label,
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+    )
 }
