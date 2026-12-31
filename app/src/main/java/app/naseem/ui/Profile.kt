@@ -37,6 +37,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material.icons.Icons
@@ -44,6 +47,7 @@ import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -107,6 +111,18 @@ fun salam(name: String): String = if (name.isBlank()) "Assalamu alaikum" else "A
 
 private fun photoFile(ctx: android.content.Context) = File(ctx.filesDir, "profile.jpg")
 
+/** Decodes the stored avatar, downsampled to the size the avatar is drawn at; only called off the main thread. */
+private fun decodeAvatar(f: File): Bitmap? {
+    if (!f.exists()) return null
+    return runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(f.path, bounds)
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= 160 && bounds.outHeight / (sample * 2) >= 160) sample *= 2
+        BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sample })
+    }.getOrNull()
+}
+
 /** Reads the picked image, centre-crops it to a square no bigger than 512 px and stores it privately in the app's own storage. */
 private fun savePhoto(ctx: android.content.Context, uri: Uri): Boolean = runCatching {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -126,11 +142,14 @@ private fun savePhoto(ctx: android.content.Context, uri: Uri): Boolean = runCatc
 fun Avatar(s: UserSettings, size: Dp, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
-    val bmp = remember(s.photo) { if (s.photo > 0L) runCatching { BitmapFactory.decodeFile(photoFile(ctx).path) }.getOrNull() else null }
+    val bmp by produceState<Bitmap?>(null, s.photo) {
+        value = if (s.photo > 0L) withContext(Dispatchers.IO) { decodeAvatar(photoFile(ctx)) } else null
+    }
     var m = modifier.size(size).clip(CircleShape)
     if (onClick != null) m = m.clickable(onClick = onClick)
     Box(m.background(p.surface2), contentAlignment = Alignment.Center) {
-        if (bmp != null) Image(bmp.asImageBitmap(), "Profile picture", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        val b = bmp
+        if (b != null) Image(b.asImageBitmap(), "Profile picture", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else Text("ن", color = p.text, fontSize = (size.value * 0.5f).sp, fontWeight = FontWeight.Bold)
     }
 }
@@ -163,8 +182,12 @@ fun BrandHeader(s: UserSettings, vm: AppVm, onProfile: () -> Unit, modifier: Mod
 @Composable
 fun rememberPhotoPicker(vm: AppVm): () -> Unit {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val app = ctx.applicationContext
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null && savePhoto(ctx.applicationContext, uri)) vm.edit { it[Keys.PHOTO] = System.currentTimeMillis() }
+        if (uri != null) scope.launch(Dispatchers.IO) {
+            if (savePhoto(app, uri)) vm.edit { it[Keys.PHOTO] = System.currentTimeMillis() }
+        }
     }
     return { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 }

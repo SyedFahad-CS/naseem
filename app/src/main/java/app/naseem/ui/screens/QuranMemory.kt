@@ -131,7 +131,7 @@ fun MemoryScreen(vm: AppVm, s: UserSettings, repo: QuranRepo, back: () -> Unit) 
                 }
             } else {
                 val grouped = items.groupBy { it.surah }
-                items(grouped.keys.sorted(), key = { it }) { sn ->
+                items(grouped.keys.sorted(), key = { it }, contentType = { "surah" }) { sn ->
                     val rows = grouped[sn].orEmpty()
                     val due = rows.count { it.isDue(today) }
                     LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
@@ -186,6 +186,7 @@ private fun Stat(value: String, label: String) {
 private fun Review(vm: AppVm, s: UserSettings, repo: QuranRepo, session: ReviewSession, names: Map<Int, Surah>, close: () -> Unit) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
+    LaunchedEffect(Unit) { vm.ensureReciters() }
     val reciters by vm.reciters.collectAsState()
     val reciter = reciters.firstOrNull { it.id == s.reciterId } ?: Reciters.default
     val cache = remember { mutableStateOf<Map<Int, List<Ayah>>>(emptyMap()) }

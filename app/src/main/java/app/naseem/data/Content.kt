@@ -35,9 +35,15 @@ object Content {
         }
     }
 
-    fun quotes(ctx: Context): List<Quote> = quotesCache ?: synchronized(this) {
+    fun quotes(ctx: Context): List<Quote> = quotesCache ?: parseQuotes(quotesJson(ctx))
+
+    /** The raw quotes file, for parsing off the main thread on the first screen. */
+    fun quotesJson(ctx: Context): String = ctx.assets.open("quotes.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+
+    /** Parses [quotesJson] output; safe to call from a background thread, the result is cached for later calls. */
+    fun parseQuotes(json: String): List<Quote> = quotesCache ?: synchronized(this) {
         quotesCache ?: run {
-            val arr = read(ctx, "quotes.json").getJSONArray("quotes")
+            val arr = JSONObject(json).getJSONArray("quotes")
             (0 until arr.length()).map { i ->
                 val q = arr.getJSONObject(i)
                 Quote(q.getInt("id"), q.getString("t"), q.getString("a"), q.getString("s"), q.optString("g"))
@@ -56,10 +62,11 @@ object Content {
     }
 
     /** Today's quote: index (day-of-year - 1) % count. */
-    fun quoteOfDay(ctx: Context, date: LocalDate = LocalDate.now(), offset: Int = 0): Quote {
-        val q = quotes(ctx)
-        return q[(((date.dayOfYear - 1 + offset) % q.size) + q.size) % q.size]
-    }
+    fun quoteOfDay(ctx: Context, date: LocalDate = LocalDate.now(), offset: Int = 0): Quote = quoteOfDay(quotes(ctx), date, offset)
+
+    /** Today's quote from an already parsed list. */
+    fun quoteOfDay(list: List<Quote>, date: LocalDate = LocalDate.now(), offset: Int = 0): Quote =
+        list[(((date.dayOfYear - 1 + offset) % list.size) + list.size) % list.size]
 
     /** The duas chosen for [when] ("suhoor"/"iftar"); with no choice yet, the defaults. */
     fun chosenDuas(ctx: Context, `when`: String, chosenIds: String): List<Dua> {

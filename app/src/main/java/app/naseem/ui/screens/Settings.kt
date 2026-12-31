@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import dev.liquiddroid.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +71,7 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
     val p = LocalPalette.current
     val scope = rememberCoroutineScope()
     var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(Unit) { vm.ensureReciters() }
     val reciters by vm.reciters.collectAsState()
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Place>>(emptyList()) }

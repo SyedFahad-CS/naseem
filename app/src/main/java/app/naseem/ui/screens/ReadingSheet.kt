@@ -71,6 +71,7 @@ private fun levelOf(font: Int) = (((font - 20) * 2f / 5f).roundToInt() + 1).coer
 fun ReadingSheet(vm: AppVm, s: UserSettings, repo: QuranRepo, onEdition: ((Mushaf) -> Unit)? = null, onChanged: () -> Unit = {}, onDismiss: () -> Unit) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
+    LaunchedEffect(Unit) { vm.ensureReciters() }
     val reciters by vm.reciters.collectAsState()
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var tab by remember { mutableIntStateOf(0) }

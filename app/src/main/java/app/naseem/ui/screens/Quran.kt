@@ -232,6 +232,7 @@ internal fun VerseReader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Sur
     var retry by remember { mutableIntStateOf(0) }
     val player = vm.player   // app-wide: recitation keeps playing when this reader closes
     val state = rememberLazyListState()
+    LaunchedEffect(Unit) { vm.ensureReciters() }
     val reciters by vm.reciters.collectAsState()
     val reciter = reciters.firstOrNull { it.id == s.reciterId } ?: Reciters.default
     var showReciters by remember { mutableStateOf(false) }
@@ -348,7 +349,7 @@ internal fun VerseReader(vm: AppVm, s: UserSettings, repo: QuranRepo, surah: Sur
                         Text("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", color = p.accent, fontSize = (s.quranFont - 2).sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp), fontFamily = FontFamily.Serif)
                     } else Box(Modifier.size(1.dp))
                 }
-                itemsIndexed(list, key = { _, a -> a.number }) { _, a ->
+                itemsIndexed(list, key = { _, a -> a.number }, contentType = { _, _ -> "ayah" }) { _, a ->
                     val playing = player.current == a.number && player.surah == surah.number
                     val key = "a:${surah.number}:${a.number}"
                     val marked = Bookmarks.has(s.bookmarks, key)

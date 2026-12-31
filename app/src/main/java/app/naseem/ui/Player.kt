@@ -193,7 +193,7 @@ fun ReciterDialog(list: List<Reciter>, selectedId: String, onPick: (Reciter) -> 
                 decorationBox = { inner -> if (q.isEmpty()) Text("Search reciters", color = p.muted, fontSize = 15.sp); inner() },
             )
             LazyColumn(Modifier.height(380.dp)) {
-                items(shown, key = { it.id }) { r ->
+                items(shown, key = { it.id }, contentType = { "reciter" }) { r ->
                     val on = r.id == selectedId
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onPick(r); onDismiss() }.padding(horizontal = 8.dp, vertical = 10.dp),
@@ -235,7 +235,7 @@ private fun QueueDialog(player: AyahPlayer, onDismiss: () -> Unit) {
                 if (player.surahInfo == null) Text("Surah names are not available yet, so jumping is off.", color = p.muted, fontSize = 12.sp)
                 Text("The recitation continues into these automatically.", color = p.muted, fontSize = 12.sp)
                 LazyColumn(Modifier.height(320.dp)) {
-                    items(upcoming, key = { it }) { n ->
+                    items(upcoming, key = { it }, contentType = { "surah" }) { n ->
                         val name = player.surahInfo?.invoke(n)?.first ?: "Surah $n"
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { player.jumpToSurah(n); onDismiss() }.padding(horizontal = 8.dp, vertical = 12.dp),

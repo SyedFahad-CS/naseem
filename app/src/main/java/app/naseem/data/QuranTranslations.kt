@@ -110,7 +110,7 @@ fun TranslationsPicker(repo: QuranRepo, onDone: () -> Unit) {
                 else -> LazyColumn(Modifier.height(320.dp)) {
                     rows.forEach { (lang, list) ->
                         item(key = "h_$lang") { Text(lang.uppercase(), color = p.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp)) }
-                        items(list, key = { "t_${it.id}" }) { t ->
+                        items(list, key = { "t_${it.id}" }, contentType = { "translation" }) { t ->
                             val on = t.id in chosen
                             Row(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {

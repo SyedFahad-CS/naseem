@@ -23,13 +23,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -75,6 +78,27 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Runs [block] once, just before this window draws its first frame. */
+@Composable
+private fun NotifyFirstFrame(block: () -> Unit) {
+    val view = LocalView.current
+    val current by rememberUpdatedState(block)
+    DisposableEffect(view) {
+        val observer = view.viewTreeObserver
+        var fired = false
+        val listener = android.view.ViewTreeObserver.OnPreDrawListener {
+            if (!fired) {
+                fired = true
+                current()
+            }
+            true
+        }
+        observer.addOnPreDrawListener(listener)
+        onDispose { if (observer.isAlive) observer.removeOnPreDrawListener(listener) }
+    }
+}
+
+
 private val navItems = listOf(
     LiquidDockItem(0, "Prayer", SfSymbol.House, selectedSymbol = SfSymbol.HouseFilled),
     LiquidDockItem(1, "Quran", SfSymbol.SquareStack, selectedSymbol = SfSymbol.SquareStackFilled),
@@ -85,6 +109,7 @@ private val navItems = listOf(
 
 @Composable
 fun Root(vm: AppVm = viewModel()) {
+    NotifyFirstFrame { vm.onFirstFrame() }
     val s by vm.settings.collectAsStateWithLifecycle()
     val st = s
     if (st == null) {
@@ -169,7 +194,7 @@ fun Root(vm: AppVm = viewModel()) {
                                                 "settings" -> SettingsScreen(vm, st) { sub = null }
                                                 "calendar" -> CalendarScreen(st) { sub = null }
                                                 "fasting" -> FastingScreen(vm, st) { sub = null }
-                                                "quotes" -> QuotesScreen { sub = null }
+                                                "quotes" -> QuotesScreen(vm) { sub = null }
                                                 "zakat" -> ZakatScreen(st) { sub = null }
                                                 "duas" -> DuaLibraryScreen { sub = null }
                                                 "hadith" -> HadithScreen { sub = null }
@@ -193,6 +218,7 @@ fun Root(vm: AppVm = viewModel()) {
                     enter = slideInVertically(tween(380)) { it } + fadeIn(tween(240)),
                     exit = slideOutVertically(tween(300)) { it } + fadeOut(tween(200)),
                 ) {
+                    LaunchedEffect(Unit) { vm.ensureReciters() }
                     val recs by vm.reciters.collectAsState()
                     FullPlayer(player, recs, onClose = { fullPlayer = false }, onReciter = { r -> vm.edit { it[Keys.RECITER_ID] = r.id }; player.changeReciter(r) })
                 }

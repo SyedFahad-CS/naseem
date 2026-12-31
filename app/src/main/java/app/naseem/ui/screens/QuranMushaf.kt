@@ -136,6 +136,7 @@ private fun PagerScreen(
     val ctx = LocalContext.current
     val player = vm.player
     val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { vm.ensureReciters() }
     val reciters by vm.reciters.collectAsState()
     val reciter = reciters.firstOrNull { it.id == s.reciterId } ?: Reciters.default
     val pager = rememberPagerState(initialPage = (startPage - 1).coerceIn(0, ed.pages - 1)) { ed.pages }

@@ -45,7 +45,6 @@ import app.naseem.core.Methods
 import app.naseem.core.NextInfo
 import app.naseem.core.Prayer
 import app.naseem.core.PrayerEngine
-import app.naseem.data.Content
 import app.naseem.data.UserSettings
 import app.naseem.ui.Body
 import app.naseem.ui.BrandHeader
@@ -73,7 +72,6 @@ private val PrayerPaneShape = RoundedCornerShape(24.dp)
 
 @Composable
 fun HomeScreen(vm: AppVm, s: UserSettings, openSub: (String) -> Unit, openSettings: () -> Unit, openProfile: () -> Unit) {
-    val ctx = LocalContext.current
     val p = LocalPalette.current
     val place = s.place
     val now = rememberNow()
@@ -121,9 +119,9 @@ fun HomeScreen(vm: AppVm, s: UserSettings, openSub: (String) -> Unit, openSettin
             item { FastingMini(s, now) { openSub("fasting") } }
             item { NightAndMethodCard(s) }
         }
-        item {
-            val q = remember { Content.quoteOfDay(ctx) }
-            LiquidPane(
+        item(key = "quote") {
+            val q = quoteOf(rememberQuotes(vm))
+            if (q != null) LiquidPane(
                 modifier = Modifier.fillMaxWidth(),
                 shape = PrayerPaneShape,
                 onClick = { openSub("quotes") },

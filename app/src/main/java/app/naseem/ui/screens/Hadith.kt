@@ -105,7 +105,7 @@ private fun TopicList(shown: List<HadithTopic>, onPick: (HadithTopic) -> Unit) {
     val p = LocalPalette.current
     LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp + LocalBottomInset.current), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (shown.isEmpty()) item(key = "none") { Body("No matching topics.", muted = true) }
-        items(shown, key = { it.id }) { t ->
+        items(shown, key = { it.id }, contentType = { "topic" }) { t ->
             FlatCard(Modifier.fillMaxWidth(), onClick = { onPick(t) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -159,7 +159,7 @@ private fun HadithEntries(topic: HadithTopic, lang: String, onOpen: (String) -> 
     }
     LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp + LocalBottomInset.current), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (searching && all != null && shown.isEmpty()) item(key = "none") { Body("No matching entries.", muted = true) }
-        items(shown, key = { it.id }) { h ->
+        items(shown, key = { it.id }, contentType = { "hadith" }) { h ->
             FlatCard(Modifier.fillMaxWidth(), onClick = { onOpen(h.id) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Eyebrow("Hadith ${h.id}")

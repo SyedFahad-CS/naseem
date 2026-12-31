@@ -80,6 +80,7 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
     val ctx = LocalContext.current
     val repo = remember { QuranRepo(ctx.applicationContext) }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { vm.ensureReciters() }
     val reciters by vm.reciters.collectAsState()
     val reciter = reciters.firstOrNull { it.id == s.reciterId } ?: Reciters.default
     var surahs by remember { mutableStateOf<List<Surah>?>(null) }
@@ -302,7 +303,7 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
                                 }
                             }
                         }
-                        items(shown.chunked(8), key = { chunk -> "sg${chunk.first().number}" }, span = { GridItemSpan(maxLineSpan) }) { chunk ->
+                        items(shown.chunked(8), key = { chunk -> "sg${chunk.first().number}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "surah-row" }) { chunk ->
                             LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
                                 Column(Modifier.fillMaxWidth()) {
                                     chunk.forEachIndexed { idx, sr ->
@@ -328,7 +329,7 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
                             }
                         }
                     }
-                    1 -> items((1..30).toList().chunked(9), key = { "jg${it.first()}" }, span = { GridItemSpan(maxLineSpan) }) { chunk ->
+                    1 -> items((1..30).toList().chunked(9), key = { "jg${it.first()}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "juz-row" }) { chunk ->
                         LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
                             Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp)) {
                                 chunk.chunked(3).forEachIndexed { rowIdx, rowJuz ->
@@ -373,7 +374,7 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
                                 PillButton("Open page") { typedPage.toIntOrNull()?.takeIf { it in 1..edition.pages }?.let { vm.edit { e -> e[Keys.QURAN_MODE] = 1 }; openPage = it } }
                             }
                         }
-                        items((1..edition.pages).toList().chunked(18), key = { "pg${it.first()}" }, span = { GridItemSpan(maxLineSpan) }) { chunk ->
+                        items((1..edition.pages).toList().chunked(18), key = { "pg${it.first()}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "page-row" }) { chunk ->
                             LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
                                 Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
                                     chunk.chunked(6).forEach { rowPg ->

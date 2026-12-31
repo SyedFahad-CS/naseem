@@ -54,7 +54,7 @@ fun LyricsView(
         return
     }
     LazyColumn(state = state, modifier = modifier, contentPadding = PaddingValues(vertical = 60.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        itemsIndexed(verses, key = { _, v -> v.first }) { _, v ->
+        itemsIndexed(verses, key = { _, v -> v.first }, contentType = { _, _ -> "verse" }) { _, v ->
             val on = v.first == current
             val shape = RoundedCornerShape(16.dp)
             Box(

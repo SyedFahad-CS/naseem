@@ -140,7 +140,7 @@ fun DuaLibraryScreen(back: () -> Unit) {
             val cats = remember(duas) { duas.map { it.category }.distinct() }
             LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp + LocalBottomInset.current), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item(key = "fav") { CategoryRow(FAVOURITES, "${favs.count { id -> duas.any { it.id == id } }} saved") { category = FAVOURITES } }
-                items(cats, key = { it }) { c -> CategoryRow(c, "${duas.count { it.category == c }} duas") { category = c } }
+                items(cats, key = { it }, contentType = { "category" }) { c -> CategoryRow(c, "${duas.count { it.category == c }} duas") { category = c } }
                 item(key = "note") { Body(feedNote, Modifier.padding(top = 6.dp), muted = true, size = 12) }
             }
         } else {
@@ -148,7 +148,7 @@ fun DuaLibraryScreen(back: () -> Unit) {
                 if (shown.isEmpty()) item(key = "none") {
                     Body(if (category == FAVOURITES && q.isEmpty()) "No favourites yet. Tap ♡ on a dua to keep it here." else "No matching duas.", muted = true)
                 }
-                items(shown, key = { it.id }) { d ->
+                items(shown, key = { it.id }, contentType = { "dua" }) { d ->
                     DuaCard(d, d.id in favs, onFav = { favs = DuaLibrary.toggleFavourite(ctx, d.id) }) { openId = d.id }
                 }
             }

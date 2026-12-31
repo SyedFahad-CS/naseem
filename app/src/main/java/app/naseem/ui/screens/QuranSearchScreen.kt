@@ -116,7 +116,7 @@ fun QuranSearchScreen(vm: AppVm, s: UserSettings, repo: QuranRepo, open: (surah:
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp + LocalBottomInset.current),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                itemsIndexed(hits, key = { i, h -> "${h.surah}:${h.ayah}:$i" }) { i, h ->
+                itemsIndexed(hits, key = { i, h -> "${h.surah}:${h.ayah}:$i" }, contentType = { _, _ -> "hit" }) { i, h ->
                     if (i == hits.size - 1 && page < totalPages && !loading) more++
                     val name = surahs.getOrNull(h.surah - 1)?.english ?: "Surah ${h.surah}"
                     LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), onClick = { open(h.surah, h.ayah) }) {

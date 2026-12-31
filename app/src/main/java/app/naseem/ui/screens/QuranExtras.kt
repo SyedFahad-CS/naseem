@@ -78,7 +78,7 @@ private fun OptionDialog(title: String, options: List<TrOption>?, failed: Boolea
             LazyColumn(Modifier.height(380.dp)) {
                 groups.forEach { (lang, list) ->
                     item(key = "h_$lang") { Eyebrow(lang) }
-                    items(list, key = { "${lang}_${it.id}" }) { o ->
+                    items(list, key = { "${lang}_${it.id}" }, contentType = { "edition" }) { o ->
                         val on = o.id == selectedId
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onPick(o); onDismiss() }.padding(horizontal = 8.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(o.name, color = if (on) p.accent else p.text, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.weight(1f))

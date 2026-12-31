@@ -145,6 +145,7 @@ internal fun ReadingFlow(
     val p = LocalPalette.current
     val ctx = LocalContext.current
     val player = vm.player
+    LaunchedEffect(Unit) { vm.ensureReciters() }
     val reciters by vm.reciters.collectAsState()
     val reciter = reciters.firstOrNull { it.id == s.reciterId } ?: Reciters.default
     var ayahs by remember(surah.number) { mutableStateOf<List<Ayah>?>(null) }
@@ -300,7 +301,7 @@ internal fun ReadingFlow(
                         val r = range
                         if (linesOk && r != null) {
                             // the printed lines, page after page, full width; the banner and bismillah are drawn where the surah starts
-                            items(r.last - r.first + 1, key = { "p${r.first + it}" }) { i ->
+                            items(r.last - r.first + 1, key = { "p${r.first + it}" }, contentType = { "page" }) { i ->
                                 val n = r.first + i
                                 ReadingPage(vm, ed, n, surah.number, hold, selectedForPage, onFirst = { a -> firstAyah[n] = a }, onWord = { w -> player.playWord(ctx, w.surah, w.ayah, w.pos, reciter, w.audio) }, onSelect = { a -> selected = if (selected == a) null else a })
                             }
@@ -310,7 +311,7 @@ internal fun ReadingFlow(
                                     Text("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", color = p.accent, fontSize = (s.quranFont).sp, textAlign = TextAlign.Center, fontFamily = FontFamily.Serif, modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp))
                                 } else Box(Modifier.height(8.dp))
                             }
-                            itemsIndexed(chunks, key = { i, _ -> "c$i" }) { _, chunk ->
+                            itemsIndexed(chunks, key = { i, _ -> "c$i" }, contentType = { _, _ -> "chunk" }) { _, chunk ->
                                 val first = chunk.first().number
                                 val last = chunk.last().number
                                 if (!translationView) {

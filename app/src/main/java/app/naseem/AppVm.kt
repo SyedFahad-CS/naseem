@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.naseem.core.Place
+import app.naseem.data.Content
+import app.naseem.data.Quote
 import app.naseem.data.SettingsRepo
 import app.naseem.data.UserSettings
 import app.naseem.location.Locator
@@ -20,7 +22,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class AppVm(app: Application) : AndroidViewModel(app) {
     val repo = SettingsRepo(app)
@@ -28,11 +32,29 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     /** One player for the whole app, so recitation continues while you move between screens. */
     val player = AyahPlayer()
 
-    /** Reciters from Quran.com (starts with the default so the UI is never empty). */
+    /** Reciters from Quran.com (starts with the default so the UI is never empty). Loaded on first use. */
     val reciters = kotlinx.coroutines.flow.MutableStateFlow(listOf(Reciters.default))
+
+    /** Completes once the first window has been drawn, so startup work can wait for it. */
+    private val firstFrame = kotlinx.coroutines.CompletableDeferred<Unit>()
+    private var recitersJob: kotlinx.coroutines.Job? = null
+
+    fun onFirstFrame() { firstFrame.complete(Unit) }
+
+    /** Fetches the reciter list the first time something that shows it is opened. */
+    fun ensureReciters() {
+        if (recitersJob != null) return
+        val app = getApplication<Application>()
+        recitersJob = viewModelScope.launch {
+            reciters.value = runCatching { Reciters.list(app) }.getOrDefault(reciters.value)
+        }
+    }
 
     /** null until the first read from disk. */
     val settings: StateFlow<UserSettings?> = repo.flow.map<UserSettings, UserSettings?> { it }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Bundled quotes, read and parsed off the main thread. */
+    val quotes = kotlinx.coroutines.flow.MutableStateFlow<List<Quote>?>(null)
 
     init {
         // the player needs surah names and ayah counts to carry on into the next surah
@@ -40,7 +62,11 @@ class AppVm(app: Application) : AndroidViewModel(app) {
             val l = runCatching { QuranRepo(app).surahs() }.getOrNull()
             if (l != null) player.surahInfo = { n -> l.getOrNull(n - 1)?.let { it.english to it.ayahs } }
         }
-        viewModelScope.launch { reciters.value = runCatching { Reciters.list(app) }.getOrDefault(reciters.value) }
+        // The quote collection is a bundled JSON file; parse it off the main thread.
+        viewModelScope.launch(Dispatchers.IO) {
+            val q = runCatching { Content.parseQuotes(Content.quotesJson(app)) }.getOrNull()
+            if (q != null) quotes.value = q
+        }
         // Prayer/reminder settings reschedule alarms and refresh widgets. Appearance and widget-only settings refresh
         // widgets without touching alarms. Everything else is ignored here.
         viewModelScope.launch {
@@ -60,9 +86,12 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                 }
                 .distinctUntilChanged()
                 .collect {
-                    runCatching { Adhan.reschedule(getApplication()) }
-                    runCatching { OccasionAlerts.reschedule(getApplication()) }
-                    runCatching { WidgetUpdater.updateAll(getApplication()) }
+                    val app = getApplication<Application>()
+                    runCatching { Adhan.reschedule(app) }
+                    runCatching { OccasionAlerts.reschedule(app) }
+                    // Widgets are drawn lazily on their own thread, but not before the app's first frame is up.
+                    firstFrame.await()
+                    withContext(Dispatchers.IO) { runCatching { WidgetUpdater.updateAll(app) } }
                 }
         }
         viewModelScope.launch {
@@ -83,7 +112,9 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                 }
                 .distinctUntilChanged()
                 .collect {
-                    runCatching { WidgetUpdater.updateAll(getApplication()) }
+                    val app = getApplication<Application>()
+                    firstFrame.await()
+                    withContext(Dispatchers.IO) { runCatching { WidgetUpdater.updateAll(app) } }
                 }
         }
     }
