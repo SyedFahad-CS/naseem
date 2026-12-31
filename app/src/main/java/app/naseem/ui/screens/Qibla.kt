@@ -48,6 +48,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -75,6 +78,54 @@ private fun wrap180(a: Float): Float {
     if (x > 180f) x -= 360f
     if (x <= -180f) x += 360f
     return x
+}
+
+
+@Composable
+private fun CenterHeadingText(heading: () -> Float, live: Boolean, bearingDeg: Int, aligned: Boolean) {
+    val p = LocalPalette.current
+    val h = heading()
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            if (live) "${h.roundToInt() % 360}°" else "$bearingDeg°",
+            color = if (aligned) p.accent else p.text, fontSize = 44.sp, fontWeight = FontWeight.Bold,
+        )
+        Text(
+            if (live) cardinal(h.toDouble()) else "QIBLA",
+            color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
+        )
+    }
+}
+
+@Composable
+private fun FacingReadout(heading: () -> Float, live: Boolean) {
+    val p = LocalPalette.current
+    val h = heading()
+    Text(
+        if (live) "${h.roundToInt() % 360}° ${cardinal(h.toDouble())}" else "—",
+        color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+    )
+}
+
+@Composable
+private fun QiblaTurnText(
+    heading: () -> Float,
+    bearingDeg: Int,
+    live: Boolean,
+    hasCompass: Boolean,
+    gotReading: Boolean,
+    aligned: Boolean,
+) {
+    val p = LocalPalette.current
+    val h = heading()
+    val diff = if (live) wrap180(bearingDeg.toFloat() - h) else 0f
+    Text(
+        if (!hasCompass) "No compass sensor. Face $bearingDeg° using a map or a physical compass."
+        else if (!gotReading) "Reading the compass…"
+        else if (aligned) "You are facing the Qibla"
+        else "Turn ${if (diff > 0) "right" else "left"} ${abs(diff).roundToInt()}°",
+        color = if (aligned) p.onAccent else p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+    )
 }
 
 /**
@@ -107,22 +158,32 @@ fun QiblaScreen(s: UserSettings, openSettings: () -> Unit) {
         } else {
             val bearing = remember(place) { Native.qiblaBearing(place.lat, place.lng) }
             val distance = remember(place) { Native.qiblaDistanceKm(place.lat, place.lng) }
+            val bearingF = bearing.toFloat()
             var hasCompass by remember { mutableStateOf(true) }
             var gotReading by remember { mutableStateOf(false) }
             var accuracy by remember { mutableIntStateOf(SensorManager.SENSOR_STATUS_ACCURACY_HIGH) }
-            // heading in degrees, 0..360, true north; updated from the sensor callback (at most ~30 times a second)
-            var heading by remember { mutableFloatStateOf(0f) }
+            // heading in degrees, 0..360, true north; updated from the sensor callback (at most ~30 times a second).
+            // Read in graphicsLayer/Canvas draw lambdas and isolated text composables, not in this screen body.
+            val heading = remember { mutableFloatStateOf(0f) }
             // the same heading without the 360 to 0 jump, so the ring turns the short way
-            var unwrapped by remember { mutableFloatStateOf(0f) }
+            val unwrapped = remember { mutableFloatStateOf(0f) }
+            // hysteresis as on the web: aligned within 4 degrees, released beyond 8
+            var aligned by remember { mutableStateOf(false) }
+            val lifecycleOwner = LocalLifecycleOwner.current
 
-            DisposableEffect(place) {
+            DisposableEffect(place, bearingF, lifecycleOwner) {
                 val sm = ctx.getSystemService(android.content.Context.SENSOR_SERVICE) as SensorManager
                 val sensor = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
                 if (sensor == null) {
                     hasCompass = false
+                    gotReading = false
+                    aligned = false
                     onDispose { }
                 } else {
+                    val rotationSensor = sensor
                     hasCompass = true
+                    gotReading = false
+                    aligned = false
                     val declination = GeomagneticField(place.lat.toFloat(), place.lng.toFloat(), place.elevation.toFloat(), System.currentTimeMillis()).declination
                     var fs = 0f
                     var fc = 1f
@@ -145,37 +206,59 @@ fun QiblaScreen(s: UserSettings, openSettings: () -> Unit) {
                             if (now - lastEmit < 33) return
                             lastEmit = now
                             val deg = ((Math.toDegrees(Math.atan2(fs.toDouble(), fc.toDouble())) + 360.0) % 360.0).toFloat()
-                            if (!gotReading) { unwrapped = deg; heading = deg; gotReading = true; return }
-                            val delta = wrap180(deg - heading)
-                            if (abs(delta) >= 0.4f) {
-                                unwrapped += delta
-                                heading = deg
+                            if (!gotReading) {
+                                unwrapped.floatValue = deg
+                                heading.floatValue = deg
+                                gotReading = true
+                                aligned = abs(wrap180(bearingF - deg)) <= 4f
+                                return
                             }
+                            val delta = wrap180(deg - heading.floatValue)
+                            if (abs(delta) >= 0.4f) {
+                                unwrapped.floatValue += delta
+                                heading.floatValue = deg
+                            }
+                            val diff = wrap180(bearingF - heading.floatValue)
+                            if (!aligned && abs(diff) <= 4f) aligned = true
+                            else if (aligned && abs(diff) > 8f) aligned = false
                         }
                         override fun onAccuracyChanged(sensor: Sensor?, a: Int) { accuracy = a }
                     }
-                    sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_GAME)
-                    onDispose { sm.unregisterListener(l) }
+                    var registered = false
+                    fun registerSensor() {
+                        if (!registered) {
+                            registered = true
+                            sm.registerListener(l, rotationSensor, SensorManager.SENSOR_DELAY_UI)
+                        }
+                    }
+                    fun unregisterSensor() {
+                        if (registered) {
+                            registered = false
+                            sm.unregisterListener(l)
+                        }
+                    }
+                    val observer = LifecycleEventObserver { _, event ->
+                        when (event) {
+                            Lifecycle.Event.ON_RESUME -> registerSensor()
+                            Lifecycle.Event.ON_PAUSE -> unregisterSensor()
+                            else -> {}
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) registerSensor()
+                    onDispose {
+                        lifecycleOwner.lifecycle.removeObserver(observer)
+                        unregisterSensor()
+                    }
                 }
             }
 
             val live = hasCompass && gotReading
-            val bearingF = bearing.toFloat()
-            val diff = if (live) wrap180(bearingF - heading) else 0f
-            // hysteresis as on the web: aligned within 4 degrees, released beyond 8
-            var aligned by remember { mutableStateOf(false) }
-            LaunchedEffect(diff, live) {
-                if (!live) aligned = false
-                else if (!aligned && abs(diff) <= 4f) aligned = true
-                else if (aligned && abs(diff) > 8f) aligned = false
-            }
             LaunchedEffect(aligned) { if (aligned) haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
             val glow by animateFloatAsState(if (aligned) 1f else 0f, tween(250), label = "glow")
-            val ringAngle by animateFloatAsState(if (live) -unwrapped else 0f, tween(90), label = "ring")
-            val turnArc by animateFloatAsState(if (live) diff else 0f, tween(90), label = "arc")
             val lowAccuracy = live && accuracy <= SensorManager.SENSOR_STATUS_ACCURACY_LOW
 
-            LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp)) {
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(p.surface)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Eyebrow("LIVE COMPASS", Modifier.weight(1f))
@@ -186,7 +269,7 @@ fun QiblaScreen(s: UserSettings, openSettings: () -> Unit) {
                     }
                     Box(Modifier.widthIn(max = 330.dp).fillMaxWidth(0.9f).aspectRatio(1f), contentAlignment = Alignment.Center) {
                         // 1. the ring: turns with the phone
-                        Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = ringAngle }, contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = if (live) -unwrapped.floatValue else 0f }, contentAlignment = Alignment.Center) {
                             Canvas(Modifier.fillMaxSize()) {
                                 val c = Offset(size.width / 2, size.height / 2)
                                 val r = size.minDimension / 2 - 6.dp.toPx()
@@ -226,6 +309,7 @@ fun QiblaScreen(s: UserSettings, openSettings: () -> Unit) {
                             val c = Offset(size.width / 2, size.height / 2)
                             val r = size.minDimension / 2 - 6.dp.toPx()
                             val tint = if (aligned) p.accent else p.text
+                            val turnArc = if (live) wrap180(bearingF - heading.floatValue) else 0f
                             val marker = Path().apply {
                                 moveTo(c.x, c.y - r + 12.dp.toPx())
                                 lineTo(c.x - 9.dp.toPx(), c.y - r - 6.dp.toPx())
@@ -253,25 +337,16 @@ fun QiblaScreen(s: UserSettings, openSettings: () -> Unit) {
                             if (glow > 0f) drawCircle(p.accent.copy(alpha = 0.25f * glow), r + 2.dp.toPx(), c, style = Stroke(6.dp.toPx()))
                         }
                         // 3. the centre: live heading
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                if (live) "${heading.roundToInt() % 360}°" else "${bearing.roundToInt()}°",
-                                color = if (aligned) p.accent else p.text, fontSize = 44.sp, fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                if (live) cardinal(heading.toDouble()) else "QIBLA",
-                                color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
-                            )
-                        }
+                        CenterHeadingText({ heading.floatValue }, live, bearing.roundToInt(), aligned)
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        LiquidPane(modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp)) {
+                        Box(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(p.surface2)) {
                             Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("FACING", color = p.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                                Text(if (live) "${heading.roundToInt() % 360}° ${cardinal(heading.toDouble())}" else "—", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                FacingReadout({ heading.floatValue }, live)
                             }
                         }
-                        LiquidPane(modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp)) {
+                        Box(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(p.surface2)) {
                             Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("QIBLA", color = p.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                                 Text("${bearing.roundToInt()}° ${cardinal(bearing)}", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -282,13 +357,7 @@ fun QiblaScreen(s: UserSettings, openSettings: () -> Unit) {
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (aligned) p.accent else p.surface2).padding(horizontal = 14.dp, vertical = 12.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            if (!hasCompass) "No compass sensor. Face ${bearing.roundToInt()}° using a map or a physical compass."
-                            else if (!gotReading) "Reading the compass…"
-                            else if (aligned) "You are facing the Qibla"
-                            else "Turn ${if (diff > 0) "right" else "left"} ${abs(diff).roundToInt()}°",
-                            color = if (aligned) p.onAccent else p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
-                        )
+                        QiblaTurnText({ heading.floatValue }, bearing.roundToInt(), live, hasCompass, gotReading, aligned)
                     }
                 }
             }
