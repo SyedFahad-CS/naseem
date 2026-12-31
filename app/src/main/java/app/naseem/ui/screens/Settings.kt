@@ -60,6 +60,7 @@ import app.naseem.ui.GlassCard
 import app.naseem.ui.LocalPalette
 import app.naseem.ui.PillButton
 import app.naseem.ui.TopBar
+import dev.liquiddroid.compose.LiquidPane
 import app.naseem.ui.palette
 import kotlinx.coroutines.launch
 
@@ -137,7 +138,7 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
                 PillButton("Search", filled = false) { search() }
                 status?.let { Body(it, muted = true, size = 13) }
                 results.forEach { r ->
-                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(BorderStroke(1.dp, p.line), RoundedCornerShape(14.dp)).clickable { vm.setPlace(r); results = emptyList(); query = ""; status = "Location set." }.padding(12.dp)) {
+                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface2).clickable { vm.setPlace(r); results = emptyList(); query = ""; status = "Location set." }.padding(12.dp)) {
                         Column { Text(r.name, color = p.text, fontWeight = FontWeight.Bold, fontSize = 14.sp); Body("${r.zoneId}${if (r.elevation > 1) " · ${r.elevation.toInt()} m" else ""}", muted = true, size = 12) }
                     }
                 }
@@ -236,7 +237,7 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
                         val c = palette(p.dark, i, s.amoled, s.accentHue).accent
                         Box(
                             Modifier.size(38.dp).clip(CircleShape).background(c)
-                                .border(BorderStroke(if (s.accent == i) 3.dp else 1.dp, if (s.accent == i) p.text else p.line), CircleShape)
+                                .then(if (s.accent == i) Modifier.border(BorderStroke(3.dp, p.text), CircleShape) else Modifier)
                                 .clickable { vm.edit { it[Keys.ACCENT] = i } },
                         )
                     }
@@ -310,7 +311,7 @@ private fun MenuRow(title: String, subtitle: String, onClick: () -> Unit) {
 private fun Section(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Eyebrow(title)
-        app.naseem.ui.FlatCard(Modifier.fillMaxWidth()) { Column(verticalArrangement = Arrangement.spacedBy(10.dp), content = { content() }) }
+        LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) { Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = { content() }) }
     }
 }
 

@@ -1,9 +1,7 @@
 package app.naseem.data
 
 import android.content.Context
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -95,7 +93,7 @@ fun TranslationsPicker(repo: QuranRepo, onDone: () -> Unit) {
     }
     Dialog(onDismissRequest = { QuranTranslations.set(ctx, chosen); onDone() }) {
         Column(
-            Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(24.dp)).padding(16.dp),
+            Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text("Translations", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -103,7 +101,7 @@ fun TranslationsPicker(repo: QuranRepo, onDone: () -> Unit) {
             BasicTextField(
                 value = query, onValueChange = { query = it }, singleLine = true,
                 textStyle = TextStyle(color = p.text, fontSize = 15.sp), cursorBrush = SolidColor(p.accent),
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).border(BorderStroke(1.dp, p.line), RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(p.surface2).padding(horizontal = 16.dp, vertical = 10.dp),
                 decorationBox = { inner -> if (query.isEmpty()) Text("Search translations", color = p.muted, fontSize = 15.sp); inner() },
             )
             when {

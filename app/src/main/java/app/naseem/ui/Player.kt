@@ -1,9 +1,7 @@
 package app.naseem.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -183,11 +181,11 @@ fun ReciterDialog(list: List<Reciter>, selectedId: String, onPick: (Reciter) -> 
     var q by remember { mutableStateOf("") }
     val shown = remember(list, q) { if (q.isBlank()) list else list.filter { it.name.contains(q.trim(), ignoreCase = true) } }
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(24.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Reciter", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             BasicTextField(
                 value = q, onValueChange = { q = it }, singleLine = true, textStyle = TextStyle(color = p.text, fontSize = 15.sp), cursorBrush = SolidColor(p.accent),
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).border(BorderStroke(1.dp, p.line), RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(p.surface2).padding(horizontal = 16.dp, vertical = 10.dp),
                 decorationBox = { inner -> if (q.isEmpty()) Text("Search reciters", color = p.muted, fontSize = 15.sp); inner() },
             )
             LazyColumn(Modifier.height(380.dp)) {
@@ -199,7 +197,7 @@ fun ReciterDialog(list: List<Reciter>, selectedId: String, onPick: (Reciter) -> 
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onPick(r); onDismiss() }.padding(horizontal = 8.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Box(Modifier.size(40.dp).clip(CircleShape).background(if (on) p.accent else p.surface2).border(BorderStroke(1.dp, p.line), CircleShape), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(40.dp).clip(CircleShape).background(if (on) p.accent else p.surface2), contentAlignment = Alignment.Center) {
                             Text(initials(r.name), color = if (on) p.onAccent else p.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
                         Column(Modifier.weight(1f)) {
@@ -226,7 +224,7 @@ private fun QueueDialog(player: AyahPlayer, onDismiss: () -> Unit) {
     val p = LocalPalette.current
     val upcoming = if (player.surah in 1..113) (player.surah + 1..minOf(114, player.surah + 10)).toList() else emptyList()
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(24.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Up next", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Text("Now playing: ${player.surah}. ${player.surahName}", color = p.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             if (upcoming.isEmpty()) {
@@ -256,7 +254,7 @@ private fun QueueDialog(player: AyahPlayer, onDismiss: () -> Unit) {
 private fun AmbientDialog(onDismiss: () -> Unit) {
     val p = LocalPalette.current
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(24.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(p.surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Ambient sounds", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Text("Plays under the recitation. Nothing starts until you switch it on.", color = p.muted, fontSize = 12.sp)
             Text("Overall volume", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -374,7 +372,7 @@ fun FullPlayer(
                 Spacer(Modifier.weight(1f))
                 // the artwork area: the ayah being recited, word by word
                 Box(
-                    Modifier.fillMaxWidth().then(dragMod).clip(RoundedCornerShape(32.dp)).background(p.surface).border(BorderStroke(1.dp, p.line), RoundedCornerShape(32.dp)).padding(horizontal = 20.dp, vertical = 26.dp),
+                    Modifier.fillMaxWidth().then(dragMod).clip(RoundedCornerShape(32.dp)).background(p.surface).padding(horizontal = 20.dp, vertical = 26.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {

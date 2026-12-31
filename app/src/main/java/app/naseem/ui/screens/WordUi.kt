@@ -1,8 +1,6 @@
 package app.naseem.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -41,7 +39,7 @@ private fun TipBubble(text: String) {
     val p = LocalPalette.current
     Text(
         text.ifBlank { "No meaning available" }, color = p.text, fontSize = 15.sp,
-        modifier = Modifier.background(p.surface, RoundedCornerShape(12.dp)).border(BorderStroke(1.dp, p.line), RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 9.dp),
+        modifier = Modifier.background(p.surface, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 9.dp),
     )
 }
 

@@ -1,7 +1,6 @@
 package app.naseem.ui.screens
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,10 +32,10 @@ import androidx.compose.ui.unit.sp
 import app.naseem.data.UserSettings
 import app.naseem.ui.Body
 import app.naseem.ui.Eyebrow
-import app.naseem.ui.GlassCard
 import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
 import app.naseem.ui.TopBar
+import dev.liquiddroid.compose.LiquidPane
 
 private val fields = listOf(
     "cash" to "Cash and savings",
@@ -75,7 +74,7 @@ fun ZakatScreen(s: UserSettings, back: () -> Unit) {
                         value = values[k] ?: "", onValueChange = { v -> if (v.length <= 14 && v.all { it.isDigit() || it == '.' }) values[k] = v }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         textStyle = TextStyle(color = p.text, fontSize = 17.sp, fontWeight = FontWeight.Bold), cursorBrush = SolidColor(p.accent),
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(BorderStroke(1.dp, p.line), RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface2).padding(horizontal = 16.dp, vertical = 12.dp),
                     )
                 }
             }
@@ -84,8 +83,8 @@ fun ZakatScreen(s: UserSettings, back: () -> Unit) {
                 Text("A full lunar year has passed", color = p.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Switch(checked = haul, onCheckedChange = { haul = it })
             }
-            GlassCard(Modifier.fillMaxWidth()) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row { Body("Assets", Modifier.weight(1f), muted = true); Body("%,.2f".format(assets)) }
                     Row { Body("Debts", Modifier.weight(1f), muted = true); Body("%,.2f".format(debts)) }
                     Row { Body("Net", Modifier.weight(1f), muted = true); Body("%,.2f".format(net)) }

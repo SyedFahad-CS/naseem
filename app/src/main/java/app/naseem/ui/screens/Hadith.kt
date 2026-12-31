@@ -42,6 +42,7 @@ import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
 import app.naseem.ui.PillButton
 import app.naseem.ui.TopBar
+import dev.liquiddroid.compose.LiquidPane
 
 private val langs = listOf("en" to "English", "ar" to "العربية", "ur" to "اردو")
 private fun langName(code: String) = langs.firstOrNull { it.first == code }?.second ?: code
@@ -212,8 +213,8 @@ private fun HadithDetailView(id: String, lang: String) {
         order.forEach { code ->
             val d = map[code] ?: return@forEach
             val rtl = code != "en"
-            FlatCard(Modifier.fillMaxWidth()) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LiquidPane(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Eyebrow(langName(code))
                     if (d.text.isNotBlank()) Text(d.text, color = p.text, fontSize = if (rtl) 22.sp else 17.sp, lineHeight = if (rtl) 38.sp else 26.sp, fontFamily = if (code == "ar") FontFamily.Serif else FontFamily.Default, textAlign = if (rtl) TextAlign.End else TextAlign.Start, modifier = Modifier.fillMaxWidth())
                     if (d.explanation.isNotBlank()) Body(d.explanation, muted = true, size = 14)

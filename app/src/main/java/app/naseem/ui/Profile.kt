@@ -6,12 +6,10 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.imePadding
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +30,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import dev.liquiddroid.compose.GlassSymbol
 import dev.liquiddroid.compose.LiquidIconButton
+import dev.liquiddroid.compose.LiquidPane
 import dev.liquiddroid.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -127,7 +126,7 @@ fun Avatar(s: UserSettings, size: Dp, modifier: Modifier = Modifier, onClick: ((
     val p = LocalPalette.current
     val ctx = LocalContext.current
     val bmp = remember(s.photo) { if (s.photo > 0L) runCatching { BitmapFactory.decodeFile(photoFile(ctx).path) }.getOrNull() else null }
-    var m = modifier.size(size).clip(CircleShape).border(BorderStroke(1.dp, p.line), CircleShape)
+    var m = modifier.size(size).clip(CircleShape)
     if (onClick != null) m = m.clickable(onClick = onClick)
     Box(m.background(p.surface2), contentAlignment = Alignment.Center) {
         if (bmp != null) Image(bmp.asImageBitmap(), "Profile picture", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -182,7 +181,7 @@ fun NameField(initial: String, onCommit: (String) -> Unit, modifier: Modifier = 
         textStyle = TextStyle(color = p.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
         cursorBrush = SolidColor(p.accent),
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(50)).border(BorderStroke(1.dp, p.line), RoundedCornerShape(50)).padding(horizontal = 18.dp, vertical = 14.dp),
+        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(p.surface2).padding(horizontal = 18.dp, vertical = 14.dp),
         decorationBox = { inner ->
             Box(contentAlignment = Alignment.Center) {
                 if (text.isEmpty()) Text(hint, color = p.muted, fontSize = 18.sp)
@@ -197,8 +196,8 @@ fun NameField(initial: String, onCommit: (String) -> Unit, modifier: Modifier = 
 fun ProfileCard(vm: AppVm, s: UserSettings) {
     val p = LocalPalette.current
     val pick = rememberPhotoPicker(vm)
-    GlassCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Avatar(s, 96.dp, onClick = pick)
             Text(if (s.photo > 0) "Change picture" else "Add a picture", color = p.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = pick).padding(4.dp))
             Text(salam(s.name), color = p.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
@@ -230,7 +229,7 @@ private fun HeroScene(kind: Int, hanafi: Boolean, modifier: Modifier = Modifier)
     val tw by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart), label = "tw")
     val shadow by animateFloatAsState(if (hanafi) 2f else 1f, tween(600), label = "shadow")
     val shape = RoundedCornerShape(28.dp)
-    Box(modifier.fillMaxWidth().height(196.dp).clip(shape).background(p.surface).border(BorderStroke(1.dp, p.line), shape)) {
+    Box(modifier.fillMaxWidth().height(196.dp).clip(shape).background(p.surface)) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
@@ -474,12 +473,12 @@ fun Onboarding(vm: AppVm, s: UserSettings, finish: () -> Unit) {
                                 textStyle = TextStyle(color = p.text, fontSize = 17.sp), cursorBrush = SolidColor(p.accent),
                                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { searchCity() }),
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).border(BorderStroke(1.dp, p.line), RoundedCornerShape(50)).padding(horizontal = 18.dp, vertical = 14.dp),
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(p.surface2).padding(horizontal = 18.dp, vertical = 14.dp),
                                 decorationBox = { inner -> if (cityQuery.isEmpty()) Text("Search any city in the world", color = p.muted, fontSize = 17.sp); inner() },
                             )
                             PillButton("Search", filled = false) { searchCity() }
                             cityResults.forEach { r ->
-                                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(BorderStroke(1.dp, p.line), RoundedCornerShape(14.dp)).clickable { vm.setPlace(r); cityResults = emptyList(); cityQuery = ""; note = null }.padding(12.dp)) {
+                                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface2).clickable { vm.setPlace(r); cityResults = emptyList(); cityQuery = ""; note = null }.padding(12.dp)) {
                                     Column { Text(r.name, color = p.text, fontWeight = FontWeight.Bold, fontSize = 14.sp); Body(r.zoneId, muted = true, size = 12) }
                                 }
                             }

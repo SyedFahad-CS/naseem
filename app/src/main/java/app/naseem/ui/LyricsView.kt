@@ -1,8 +1,6 @@
 package app.naseem.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,8 +59,7 @@ fun LyricsView(
             val shape = RoundedCornerShape(16.dp)
             Box(
                 Modifier.fillMaxWidth().clip(shape)
-                    .background(if (on) p.surface2 else p.bg)
-                    .border(BorderStroke(1.dp, if (on) p.accent else p.line), shape)
+                    .background(if (on) p.accent.copy(alpha = 0.14f) else p.bg)
                     .clickable { onTap(v.first) }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {

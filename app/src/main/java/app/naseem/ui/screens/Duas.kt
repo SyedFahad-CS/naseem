@@ -6,8 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -48,6 +46,7 @@ import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
 import app.naseem.ui.PillButton
 import app.naseem.ui.TopBar
+import dev.liquiddroid.compose.LiquidPane
 
 internal fun copyToClipboard(ctx: Context, label: String, text: String) {
     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
@@ -64,12 +63,14 @@ internal fun shareText(ctx: Context, text: String) {
 @Composable
 internal fun LibrarySearch(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
-    BasicTextField(
-        value = value, onValueChange = onChange, singleLine = true,
-        textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent),
-        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(50)).border(BorderStroke(1.dp, p.line), RoundedCornerShape(50)).padding(horizontal = 18.dp, vertical = 12.dp),
-        decorationBox = { inner -> if (value.isEmpty()) Text(hint, color = p.muted, fontSize = 16.sp); inner() },
-    )
+    LiquidPane(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(50)) {
+        BasicTextField(
+            value = value, onValueChange = onChange, singleLine = true,
+            textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.accent),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+            decorationBox = { inner -> if (value.isEmpty()) Text(hint, color = p.muted, fontSize = 16.sp); inner() },
+        )
+    }
 }
 
 private const val FAVOURITES = "Favourites"
@@ -115,8 +116,8 @@ fun DuaLibraryScreen(back: () -> Unit) {
             val fav = open.id in favs
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 24.dp + LocalBottomInset.current), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Eyebrow(open.category)
-                FlatCard(Modifier.fillMaxWidth()) {
-                    Text(open.arabic, color = p.text, fontSize = 28.sp, lineHeight = 52.sp, fontFamily = FontFamily.Serif, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+                LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                    Text(open.arabic, color = p.text, fontSize = 28.sp, lineHeight = 52.sp, fontFamily = FontFamily.Serif, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().padding(16.dp))
                 }
                 if (open.translit.isNotBlank()) Text(open.translit, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, lineHeight = 24.sp)
                 Body(open.meaning, size = 16)

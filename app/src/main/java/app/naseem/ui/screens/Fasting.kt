@@ -38,9 +38,9 @@ import app.naseem.data.UserSettings
 import app.naseem.ui.Body
 import app.naseem.ui.Chip
 import app.naseem.ui.Eyebrow
-import app.naseem.ui.GlassCard
 import app.naseem.ui.LocalPalette
 import app.naseem.ui.TopBar
+import dev.liquiddroid.compose.LiquidPane
 import app.naseem.ui.clock
 import app.naseem.ui.countdown
 import app.naseem.ui.rememberNow
@@ -70,8 +70,8 @@ fun FastingScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
 
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(20.dp).let { PaddingValues(it.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr), it.calculateTopPadding(), it.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr), 20.dp + app.naseem.ui.LocalBottomInset.current) }, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
-                GlassCard(Modifier.fillMaxWidth()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column { Eyebrow("Suhoor ends"); Text(clock(fajr, s.use24), color = p.text, fontSize = 30.sp, fontWeight = FontWeight.Bold) }
                             Column(horizontalAlignment = Alignment.End) { Eyebrow("Iftar"); Text(clock(maghrib, s.use24), color = p.text, fontSize = 30.sp, fontWeight = FontWeight.Bold) }
