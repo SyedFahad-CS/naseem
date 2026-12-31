@@ -7,10 +7,8 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,11 +56,11 @@ import app.naseem.core.Native
 import app.naseem.data.UserSettings
 import app.naseem.ui.Body
 import app.naseem.ui.Eyebrow
-import app.naseem.ui.FlatCard
 import app.naseem.ui.Heading
 import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
 import app.naseem.ui.PillButton
+import dev.liquiddroid.compose.LiquidPane
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -177,8 +175,8 @@ fun QiblaScreen(s: UserSettings, openSettings: () -> Unit) {
             val turnArc by animateFloatAsState(if (live) diff else 0f, tween(90), label = "arc")
             val lowAccuracy = live && accuracy <= SensorManager.SENSOR_STATUS_ACCURACY_LOW
 
-            FlatCard(Modifier.fillMaxWidth(), padding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Eyebrow("LIVE COMPASS", Modifier.weight(1f))
                         Text(
@@ -267,13 +265,17 @@ fun QiblaScreen(s: UserSettings, openSettings: () -> Unit) {
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(p.surface2).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("FACING", color = p.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                            Text(if (live) "${heading.roundToInt() % 360}° ${cardinal(heading.toDouble())}" else "—", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        LiquidPane(modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("FACING", color = p.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                                Text(if (live) "${heading.roundToInt() % 360}° ${cardinal(heading.toDouble())}" else "—", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(p.surface2).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("QIBLA", color = p.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                            Text("${bearing.roundToInt()}° ${cardinal(bearing)}", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        LiquidPane(modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("QIBLA", color = p.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                                Text("${bearing.roundToInt()}° ${cardinal(bearing)}", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                     Box(
@@ -291,15 +293,15 @@ fun QiblaScreen(s: UserSettings, openSettings: () -> Unit) {
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FlatCard(Modifier.weight(1f)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LiquidPane(modifier = Modifier.weight(1f), shape = RoundedCornerShape(24.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Eyebrow("YOUR LOCATION")
                         Text(place.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                         Body("%.3f°, %.3f°".format(place.lat, place.lng), muted = true, size = 11)
                     }
                 }
-                FlatCard(Modifier.weight(1f)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LiquidPane(modifier = Modifier.weight(1f), shape = RoundedCornerShape(24.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Eyebrow("DISTANCE TO MAKKAH")
                         Text("%,d km".format(distance.roundToInt()), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Body("Great-circle distance", muted = true, size = 11)
@@ -310,7 +312,7 @@ fun QiblaScreen(s: UserSettings, openSettings: () -> Unit) {
             Body(
                 (if (lowAccuracy) "The compass reports low accuracy. Move the phone in a figure of eight to calibrate it. " else "") +
                     "Keep the phone flat and away from magnets or metal. Readings depend on your phone's sensor; compare with a trusted Qibla reference if the reading seems unstable.",
-                muted = true, size = 12,
+                Modifier.fillMaxWidth().padding(horizontal = 4.dp, bottom = 8.dp), muted = true, size = 12,
             )
         }
     }
