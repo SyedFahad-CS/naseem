@@ -312,7 +312,7 @@ fun QiblaScreen(s: UserSettings, openSettings: () -> Unit) {
             Body(
                 (if (lowAccuracy) "The compass reports low accuracy. Move the phone in a figure of eight to calibrate it. " else "") +
                     "Keep the phone flat and away from magnets or metal. Readings depend on your phone's sensor; compare with a trusted Qibla reference if the reading seems unstable.",
-                Modifier.fillMaxWidth().padding(horizontal = 4.dp, bottom = 8.dp), muted = true, size = 12,
+                Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 8.dp), muted = true, size = 12,
             )
         }
     }
