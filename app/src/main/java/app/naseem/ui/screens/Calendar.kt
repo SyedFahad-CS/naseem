@@ -39,7 +39,7 @@ import app.naseem.ui.Chip
 import app.naseem.ui.Eyebrow
 import app.naseem.ui.Hijri
 import app.naseem.ui.LocalPalette
-import dev.liquiddroid.compose.LiquidPane
+import app.naseem.ui.AppPane
 import app.naseem.ui.TopBar
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -120,8 +120,8 @@ fun CalendarScreen(s: UserSettings, back: () -> Unit) {
                     val d = (java.time.temporal.ChronoUnit.DAYS.between(first, pk) + 1).toInt()
                     monthEvents[d].orEmpty().map { d to it }
                 } else monthEvents.flatMap { (d, l) -> l.map { d to it } }
-                if (pk != null && shown.isEmpty()) LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) { Body("Nothing marked on ${pk.format(DateTimeFormatter.ofPattern("EEE d MMM"))}.", Modifier.padding(16.dp), muted = true, size = 14) }
-                if (shown.isNotEmpty()) LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                if (pk != null && shown.isEmpty()) AppPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) { Body("Nothing marked on ${pk.format(DateTimeFormatter.ofPattern("EEE d MMM"))}.", Modifier.padding(16.dp), muted = true, size = 14) }
+                if (shown.isNotEmpty()) AppPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Eyebrow(if (pk != null) pk.format(DateTimeFormatter.ofPattern("EEEE d MMMM")) else "This month")
                         shown.forEach { (d, o) ->

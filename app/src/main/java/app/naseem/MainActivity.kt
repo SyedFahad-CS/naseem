@@ -43,11 +43,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.naseem.data.Keys
 import app.naseem.ui.FullPlayer
+import app.naseem.ui.GlassTier
 import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
 import app.naseem.ui.MiniPlayer
 import app.naseem.ui.NaseemTheme
 import app.naseem.ui.Onboarding
+import app.naseem.ui.ProvideGlassTier
+import app.naseem.ui.glassTier
 import app.naseem.ui.rememberDockCollapseState
 import app.naseem.ui.screens.AdhkarScreen
 import app.naseem.ui.screens.CalendarScreen
@@ -146,6 +149,7 @@ fun Root(vm: AppVm = viewModel()) {
                 resetKey = (sub ?: "") + "|" + tab,
             )
 
+            val tier = glassTier(st.glassAppearance, st.glassUi)
             LiquidGlassHost(
                 modifier = Modifier.fillMaxSize(),
                 settings = GlassSettings(appearance = appearance, haptics = st.haptics),
@@ -155,6 +159,7 @@ fun Root(vm: AppVm = viewModel()) {
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(top, p.bg, bottom))))
                 },
             ) {
+                ProvideGlassTier(tier) {
                 LiquidScaffold(
                     modifier = Modifier.fillMaxSize().imePadding().nestedScroll(collapse.connection),
                     containerColor = Color.Transparent,
@@ -183,7 +188,13 @@ fun Root(vm: AppVm = viewModel()) {
                             Box(Modifier.weight(1f).fillMaxWidth()) {
                                 AnimatedContent(
                                     targetState = (sub ?: "") + "|" + tab,
-                                    transitionSpec = { (fadeIn(tween(240)) + slideInVertically(tween(280)) { it / 28 }) togetherWith fadeOut(tween(120)) },
+                                    transitionSpec = {
+                                        if (tier == GlassTier.Full) {
+                                            (fadeIn(tween(240)) + slideInVertically(tween(280)) { it / 28 }) togetherWith fadeOut(tween(120))
+                                        } else {
+                                            fadeIn(tween(160)) togetherWith fadeOut(tween(90))
+                                        }
+                                    },
                                     label = "screen",
                                 ) { key ->
                                     val open = key.substringBefore('|').ifEmpty { null }
@@ -221,6 +232,7 @@ fun Root(vm: AppVm = viewModel()) {
                     LaunchedEffect(Unit) { vm.ensureReciters() }
                     val recs by vm.reciters.collectAsState()
                     FullPlayer(player, recs, onClose = { fullPlayer = false }, onReciter = { r -> vm.edit { it[Keys.RECITER_ID] = r.id }; player.changeReciter(r) })
+                }
                 }
             }
         }

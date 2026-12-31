@@ -61,7 +61,7 @@ import app.naseem.ui.dayPart
 import app.naseem.ui.rememberNow
 import app.naseem.ui.rememberSecondNow
 import app.naseem.ui.salam
-import dev.liquiddroid.compose.LiquidPane
+import app.naseem.ui.AppPane
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalDate
@@ -121,7 +121,7 @@ fun HomeScreen(vm: AppVm, s: UserSettings, openSub: (String) -> Unit, openSettin
         }
         item(key = "quote") {
             val q = quoteOf(rememberQuotes(vm))
-            if (q != null) LiquidPane(
+            if (q != null) AppPane(
                 modifier = Modifier.fillMaxWidth(),
                 shape = PrayerPaneShape,
                 onClick = { openSub("quotes") },
@@ -155,7 +155,7 @@ private fun SetLocationCard(vm: AppVm, openSettings: () -> Unit) {
             vm.useDeviceLocation(ctx) { err -> busy = false; error = err }
         } else error = "Location permission was not granted. You can search for your city instead."
     }
-    LiquidPane(modifier = Modifier.fillMaxWidth(), shape = PrayerPaneShape) {
+    AppPane(modifier = Modifier.fillMaxWidth(), shape = PrayerPaneShape) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Eyebrow("Welcome")
             Text("Where are you?", color = LocalPalette.current.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -178,7 +178,7 @@ private fun SetLocationCard(vm: AppVm, openSettings: () -> Unit) {
 private fun CompactNext(next: NextInfo?, s: UserSettings, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
     if (next == null) {
-        LiquidPane(modifier = modifier.fillMaxWidth(), shape = PrayerPaneShape) {
+        AppPane(modifier = modifier.fillMaxWidth(), shape = PrayerPaneShape) {
             Body(
                 "Prayer times are not available for this place and date. Try a different high-latitude rule in Settings.",
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -190,7 +190,7 @@ private fun CompactNext(next: NextInfo?, s: UserSettings, modifier: Modifier = M
     val friday = next.prayer == Prayer.DHUHR && next.at.dayOfWeek == DayOfWeek.FRIDAY
     // The visible countdown owns the whole-second clock; its text and bar read it in small child composables.
     val secondNow = rememberSecondNow()
-    LiquidPane(modifier = modifier.fillMaxWidth(), shape = PrayerPaneShape) {
+    AppPane(modifier = modifier.fillMaxWidth(), shape = PrayerPaneShape) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -235,7 +235,7 @@ private fun FivePrayers(s: UserSettings, now: State<ZonedDateTime>) {
     val date by remember(zone) { derivedStateOf { now.value.withZoneSameInstant(zone).toLocalDate() } }
     val today = remember(date, place, s.config) { PrayerEngine.schedule(date, place, s.config) }
     val nextPrayer by remember(place, s.config) { derivedStateOf { PrayerEngine.next(now.value, place, s.config)?.prayer } }
-    LiquidPane(modifier = Modifier.fillMaxWidth(), shape = PrayerPaneShape) {
+    AppPane(modifier = Modifier.fillMaxWidth(), shape = PrayerPaneShape) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -271,7 +271,7 @@ private fun FastingMini(s: UserSettings, now: State<ZonedDateTime>, open: () -> 
         maghrib != null && now.value.isBefore(maghrib) -> "Iftar in" to maghrib
         else -> null
     }
-    LiquidPane(
+    AppPane(
         modifier = Modifier.fillMaxWidth(),
         shape = PrayerPaneShape,
         onClick = open,
@@ -302,7 +302,7 @@ private fun NightAndMethodCard(s: UserSettings) {
     val today = LocalDate.now(place.zone)
     val night = remember(today, place, s.config) { PrayerEngine.night(today, place, s.config) }
     val method = Methods.resolve(s.method, place)
-    LiquidPane(modifier = Modifier.fillMaxWidth(), shape = PrayerPaneShape) {
+    AppPane(modifier = Modifier.fillMaxWidth(), shape = PrayerPaneShape) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Eyebrow("Tonight")
             if (night != null) {

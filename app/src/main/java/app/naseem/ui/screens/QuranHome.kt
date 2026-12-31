@@ -67,7 +67,8 @@ import app.naseem.ui.Eyebrow
 import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
 import app.naseem.ui.PillButton
-import dev.liquiddroid.compose.LiquidPane
+import app.naseem.ui.AppPane
+import app.naseem.ui.FlatCard
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -232,7 +233,7 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
                     val savedPg = MushafPrefs.lastPage(ctx, edition).takeIf { it > 0 } ?: (if (edition.pages == 604) s.quranPage else 1)
                     val showPage = pageMode && printed
                     val started = s.quranSurah != 1 || s.quranAyah > 1 || s.quranPage > 1 || savedPg > 1
-                    LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                    AppPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
                         Row(
                             Modifier.fillMaxWidth().padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -251,7 +252,7 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
                     }
                 }
                 if (due.due > 0) item(key = "due", span = { GridItemSpan(maxLineSpan) }) {
-                    LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(50), onClick = { memory = true }) {
+                    AppPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(50), onClick = { memory = true }) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("${due.due} ayah${if (due.due == 1) "" else "s"} to review today", color = p.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
                             Text("Review ›", color = p.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -270,7 +271,7 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
                 when (tab) {
                     0 -> {
                         item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
-                            LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                            AppPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
                                 Row(
                                     Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -285,7 +286,7 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
                             }
                         }
                         item(key = "versesearch", span = { GridItemSpan(maxLineSpan) }) {
-                            LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), onClick = { searching = true }) {
+                            AppPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), onClick = { searching = true }) {
                                 Row(
                                     Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -298,13 +299,13 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
                         if (jump != null) {
                             val js = list.getOrNull(jump.first - 1)
                             if (js != null && jump.second in 1..js.ayahs) item(key = "jump", span = { GridItemSpan(maxLineSpan) }) {
-                                LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), onClick = { openAyah(js, jump.second) }) {
+                                AppPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), onClick = { openAyah(js, jump.second) }) {
                                     Column(Modifier.fillMaxWidth().padding(16.dp)) { Body("Go to", muted = true, size = 12); Body("${js.english} · ayah ${jump.second}") }
                                 }
                             }
                         }
                         items(shown.chunked(8), key = { chunk -> "sg${chunk.first().number}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "surah-row" }) { chunk ->
-                            LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                            FlatCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(0.dp), shape = RoundedCornerShape(24.dp)) {
                                 Column(Modifier.fillMaxWidth()) {
                                     chunk.forEachIndexed { idx, sr ->
                                         Row(
@@ -330,7 +331,7 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
                         }
                     }
                     1 -> items((1..30).toList().chunked(9), key = { "jg${it.first()}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "juz-row" }) { chunk ->
-                        LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                        FlatCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(0.dp), shape = RoundedCornerShape(24.dp)) {
                             Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp)) {
                                 chunk.chunked(3).forEachIndexed { rowIdx, rowJuz ->
                                     Row(Modifier.fillMaxWidth()) {
@@ -362,7 +363,7 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
                         }
                         item(key = "pgo", span = { GridItemSpan(maxLineSpan) }) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                LiquidPane(modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) {
+                                AppPane(modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) {
                                     BasicTextField(
                                         value = typedPage, onValueChange = { v -> if (v.length <= 3 && v.all { it.isDigit() }) typedPage = v }, singleLine = true,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -375,7 +376,7 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
                             }
                         }
                         items((1..edition.pages).toList().chunked(18), key = { "pg${it.first()}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "page-row" }) { chunk ->
-                            LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                            FlatCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(0.dp), shape = RoundedCornerShape(24.dp)) {
                                 Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
                                     chunk.chunked(6).forEach { rowPg ->
                                         Row(Modifier.fillMaxWidth()) {
@@ -396,7 +397,7 @@ fun QuranScreen(vm: AppVm, s: UserSettings) {
                     }
                     3 -> bookmarkItems(vm, s, repo, list, { sr, an -> openAyah(sr, an) }, { pg -> vm.edit { e -> e[Keys.QURAN_MODE] = 1 }; openPage = pg })
                     else -> item(key = "memory", span = { GridItemSpan(maxLineSpan) }) {
-                        LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), onClick = { memory = true }) {
+                        AppPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), onClick = { memory = true }) {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Eyebrow("Hifz memory")
                                 Text("${due.total} ayahs in memory · ${due.due} due today", color = p.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)

@@ -40,7 +40,8 @@ import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
 import app.naseem.ui.PillButton
 import app.naseem.ui.TopBar
-import dev.liquiddroid.compose.LiquidPane
+import app.naseem.ui.AppPane
+import app.naseem.ui.FlatCard
 import kotlinx.coroutines.delay
 
 /** Search the Quran by word (Arabic or English), like the "Search verses" button of the web app. Tapping a result opens the reader there. */
@@ -93,7 +94,7 @@ fun QuranSearchScreen(vm: AppVm, s: UserSettings, repo: QuranRepo, open: (surah:
 
     Column(Modifier.fillMaxSize()) {
         TopBar("Search verses", back)
-        LiquidPane(
+        AppPane(
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp).fillMaxWidth(),
             shape = RoundedCornerShape(50),
         ) {
@@ -119,7 +120,7 @@ fun QuranSearchScreen(vm: AppVm, s: UserSettings, repo: QuranRepo, open: (surah:
                 itemsIndexed(hits, key = { i, h -> "${h.surah}:${h.ayah}:$i" }, contentType = { _, _ -> "hit" }) { i, h ->
                     if (i == hits.size - 1 && page < totalPages && !loading) more++
                     val name = surahs.getOrNull(h.surah - 1)?.english ?: "Surah ${h.surah}"
-                    LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), onClick = { open(h.surah, h.ayah) }) {
+                    FlatCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(0.dp), shape = RoundedCornerShape(24.dp), onClick = { open(h.surah, h.ayah) }) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("$name · ${h.surah}:${h.ayah}", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             Text(

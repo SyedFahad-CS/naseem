@@ -63,7 +63,7 @@ import app.naseem.ui.Heading
 import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
 import app.naseem.ui.PillButton
-import dev.liquiddroid.compose.LiquidPane
+import app.naseem.ui.AppPane
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -362,14 +362,14 @@ fun QiblaScreen(s: UserSettings, openSettings: () -> Unit) {
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                LiquidPane(modifier = Modifier.weight(1f), shape = RoundedCornerShape(24.dp)) {
+                AppPane(modifier = Modifier.weight(1f), shape = RoundedCornerShape(24.dp)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Eyebrow("YOUR LOCATION")
                         Text(place.name, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                         Body("%.3f°, %.3f°".format(place.lat, place.lng), muted = true, size = 11)
                     }
                 }
-                LiquidPane(modifier = Modifier.weight(1f), shape = RoundedCornerShape(24.dp)) {
+                AppPane(modifier = Modifier.weight(1f), shape = RoundedCornerShape(24.dp)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Eyebrow("DISTANCE TO MAKKAH")
                         Text("%,d km".format(distance.roundToInt()), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)

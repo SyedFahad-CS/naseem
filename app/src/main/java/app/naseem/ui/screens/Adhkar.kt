@@ -60,7 +60,7 @@ import app.naseem.ui.LocalPalette
 import app.naseem.ui.PillButton
 import app.naseem.ui.TopBar
 import dev.liquiddroid.compose.LiquidButton
-import dev.liquiddroid.compose.LiquidPane
+import app.naseem.ui.AppPane
 import dev.liquiddroid.compose.LiquidSegments
 import dev.liquiddroid.liquid.ButtonStyle
 import dev.liquiddroid.compose.GlassButtonSize
@@ -157,7 +157,7 @@ private fun RoutineList(groups: List<DhikrGroup>, open: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(key = "groups") {
-            LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+            AppPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
                 Column(Modifier.fillMaxWidth()) {
                     groups.forEachIndexed { idx, grp ->
                         val (a, b) = AdhkarStore.summary(ctx, day, grp)
@@ -194,7 +194,7 @@ private fun RoutineList(groups: List<DhikrGroup>, open: (String) -> Unit) {
 internal fun TapRing(count: Int, total: Int, caption: String, size: Dp, onTap: () -> Unit) {
     val p = LocalPalette.current
     val frac = if (total <= 0) 0f else (count.toFloat() / total).coerceIn(0f, 1f)
-    LiquidPane(modifier = Modifier.size(size), shape = CircleShape, onClick = onTap) {
+    AppPane(modifier = Modifier.size(size), shape = CircleShape, onClick = onTap) {
         Canvas(Modifier.fillMaxSize()) {
             val w = 8.dp.toPx()
             val inset = w / 2
@@ -285,7 +285,7 @@ private fun Session(g: DhikrGroup, haptics: Boolean, close: () -> Unit) {
         }
         if (allDone) {
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
-                LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                AppPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(16.dp)) {
                         Text("Alhamdulillah", color = p.accent, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                         Body("You finished ${g.title.lowercase()}. May Allah accept it.", muted = true)

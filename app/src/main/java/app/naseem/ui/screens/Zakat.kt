@@ -35,7 +35,7 @@ import app.naseem.ui.Eyebrow
 import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
 import app.naseem.ui.TopBar
-import dev.liquiddroid.compose.LiquidPane
+import app.naseem.ui.AppPane
 
 private val fields = listOf(
     "cash" to "Cash and savings",
@@ -83,7 +83,7 @@ fun ZakatScreen(s: UserSettings, back: () -> Unit) {
                 Text("A full lunar year has passed", color = p.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Switch(checked = haul, onCheckedChange = { haul = it })
             }
-            LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+            AppPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row { Body("Assets", Modifier.weight(1f), muted = true); Body("%,.2f".format(assets)) }
                     Row { Body("Debts", Modifier.weight(1f), muted = true); Body("%,.2f".format(debts)) }

@@ -26,7 +26,7 @@ import app.naseem.ui.Body
 import app.naseem.ui.Eyebrow
 import app.naseem.ui.LocalPalette
 import app.naseem.ui.PillButton
-import dev.liquiddroid.compose.LiquidPane
+import app.naseem.ui.AppPane
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
@@ -118,7 +118,7 @@ fun OfflineCard(repo: QuranRepo, modifier: Modifier = Modifier) {
         }
     }
 
-    LiquidPane(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+    AppPane(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Eyebrow("Offline")
             Body("Save Quran text offline", size = 17)

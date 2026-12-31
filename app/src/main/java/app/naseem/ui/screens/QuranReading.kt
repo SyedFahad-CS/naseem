@@ -91,7 +91,7 @@ import app.naseem.ui.Body
 import app.naseem.ui.Chip
 import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
-import dev.liquiddroid.compose.LiquidPane
+import app.naseem.ui.AppPane
 import app.naseem.ui.PillButton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -278,7 +278,7 @@ internal fun ReadingFlow(
                     val chunks = remember(list) { list?.chunked(CH) ?: emptyList() }
                     LazyColumn(state = state, contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 28.dp + LocalBottomInset.current + (if (selected != null) 80.dp else 0.dp))) {
                         item(key = "head") {
-                            LiquidPane(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), shape = RoundedCornerShape(24.dp)) {
+                            AppPane(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), shape = RoundedCornerShape(24.dp)) {
                                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                         val gold = if (p.dark) Color(0xFFE8D7A5) else Color(0xFF5D4A22)

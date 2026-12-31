@@ -24,7 +24,7 @@ import app.naseem.ui.Body
 import app.naseem.ui.Heading
 import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
-import dev.liquiddroid.compose.LiquidPane
+import app.naseem.ui.AppPane
 
 private data class Entry(val id: String, val title: String, val note: String)
 
@@ -54,7 +54,7 @@ fun MoreScreen(open: (String) -> Unit) {
         Heading("More")
         groups.forEach { (title, list) ->
             Text(title, color = p.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
-            LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+            AppPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
                 Column(Modifier.fillMaxWidth()) {
                     list.forEachIndexed { idx, e ->
                         Row(

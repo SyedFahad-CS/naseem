@@ -26,7 +26,7 @@ import app.naseem.ui.Eyebrow
 import app.naseem.ui.FlatCard
 import app.naseem.ui.LocalPalette
 import app.naseem.ui.TopBar
-import dev.liquiddroid.compose.LiquidPane
+import app.naseem.ui.AppPane
 
 /** Small in-memory cache of quote collections, so a screen never blocks on file IO for them. */
 @Composable
@@ -49,7 +49,7 @@ fun QuotesScreen(vm: AppVm, back: () -> Unit) {
         TopBar("Daily quotes", back)
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(20.dp).let { PaddingValues(it.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr), it.calculateTopPadding(), it.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr), 20.dp + app.naseem.ui.LocalBottomInset.current) }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (today != null) item(key = "today") {
-                LiquidPane(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) {
+                AppPane(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Eyebrow("Today")
                         Text("“${today.text}”", color = p.text, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold)

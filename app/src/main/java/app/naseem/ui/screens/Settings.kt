@@ -54,6 +54,7 @@ import app.naseem.data.Keys
 import app.naseem.data.UserSettings
 import app.naseem.location.Locator
 import app.naseem.ui.AccentNames
+import app.naseem.ui.AppPane
 import app.naseem.ui.Body
 import app.naseem.ui.Chip
 import app.naseem.ui.Eyebrow
@@ -61,7 +62,6 @@ import app.naseem.ui.GlassCard
 import app.naseem.ui.LocalPalette
 import app.naseem.ui.PillButton
 import app.naseem.ui.TopBar
-import dev.liquiddroid.compose.LiquidPane
 import app.naseem.ui.palette
 import kotlinx.coroutines.launch
 
@@ -263,6 +263,13 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
                     }
                     app.naseem.ui.NaseemSwitch(s.glassUi, checked = s.glassUi, onCheckedChange = { v -> vm.edit { it[Keys.GLASS_UI] = v } })
                 }
+                Eyebrow("Glass appearance")
+                ChipRow {
+                    listOf("System", "Full", "Reduced").forEachIndexed { i, n ->
+                        Chip(n, s.glassAppearance == i) { vm.edit { it[Keys.GLASS_APPEARANCE] = i } }
+                    }
+                }
+                Body("System follows the glass controls toggle. Reduced keeps cards solid for smoother scrolling.", muted = true, size = 12)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Haptic feedback", color = p.text, fontWeight = FontWeight.Bold)
@@ -320,7 +327,7 @@ private fun MenuRow(title: String, subtitle: String, onClick: () -> Unit) {
 private fun Section(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Eyebrow(title)
-        LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) { Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = { content() }) }
+        AppPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) { Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = { content() }) }
     }
 }
 

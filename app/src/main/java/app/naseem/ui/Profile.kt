@@ -30,7 +30,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import dev.liquiddroid.compose.GlassSymbol
 import dev.liquiddroid.compose.LiquidIconButton
-import dev.liquiddroid.compose.LiquidPane
 import dev.liquiddroid.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -220,7 +219,7 @@ fun NameField(initial: String, onCommit: (String) -> Unit, modifier: Modifier = 
 fun ProfileCard(vm: AppVm, s: UserSettings) {
     val p = LocalPalette.current
     val pick = rememberPhotoPicker(vm)
-    LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+    AppPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Avatar(s, 96.dp, onClick = pick)
             Text(if (s.photo > 0) "Change picture" else "Add a picture", color = p.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = pick).padding(4.dp))

@@ -55,7 +55,8 @@ import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
 import app.naseem.ui.PillButton
 import app.naseem.ui.TopBar
-import dev.liquiddroid.compose.LiquidPane
+import app.naseem.ui.AppPane
+import app.naseem.ui.FlatCard
 import java.time.LocalDate
 
 private data class QItem(val s: Int, val a: Int, val retry: Boolean)
@@ -102,7 +103,7 @@ fun MemoryScreen(vm: AppVm, s: UserSettings, repo: QuranRepo, back: () -> Unit) 
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                AppPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
                     Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                         Stat("${items.size}", "In memory")
                         Stat("$dueCount", "Due today")
@@ -134,7 +135,7 @@ fun MemoryScreen(vm: AppVm, s: UserSettings, repo: QuranRepo, back: () -> Unit) 
                 items(grouped.keys.sorted(), key = { it }, contentType = { "surah" }) { sn ->
                     val rows = grouped[sn].orEmpty()
                     val due = rows.count { it.isDue(today) }
-                    LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                    FlatCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(0.dp), shape = RoundedCornerShape(24.dp)) {
                         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("$sn. ${names[sn]?.english ?: "Surah $sn"}", color = p.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -196,7 +197,7 @@ private fun Review(vm: AppVm, s: UserSettings, repo: QuranRepo, session: ReviewS
         if (done) {
             TopBar("Review complete", close)
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                AppPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("${session.remembered}", color = p.text, fontSize = 48.sp, fontWeight = FontWeight.Bold)
                         Body("of ${session.total} ayah${if (session.total == 1) "" else "s"} recalled", muted = true)
@@ -222,7 +223,7 @@ private fun Review(vm: AppVm, s: UserSettings, repo: QuranRepo, session: ReviewS
         TopBar("$name · ${item.s}:${item.a}", close)
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Body("${session.pos + 1} of ${session.queue.size}", muted = true, size = 12)
-            LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+            FlatCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(0.dp), shape = RoundedCornerShape(24.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Eyebrow("Recite from memory")
                     Body("Say this ayah aloud, then reveal it to check yourself.", muted = true, size = 14)

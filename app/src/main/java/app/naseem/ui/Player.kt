@@ -61,7 +61,6 @@ import app.naseem.player.AyahPlayer
 import dev.liquiddroid.compose.GlassRecipe
 import dev.liquiddroid.compose.GlassSymbol
 import dev.liquiddroid.compose.LiquidIconButton
-import dev.liquiddroid.compose.LiquidPane
 import dev.liquiddroid.compose.LiquidSlider
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -95,7 +94,7 @@ fun MiniPlayer(
     modifier: Modifier = Modifier,
 ) {
     val p = LocalPalette.current
-    LiquidPane(
+    AppPane(
         modifier = modifier.fillMaxWidth(),
         recipe = GlassRecipe.RegularMedium,
         shape = RoundedCornerShape(24.dp),

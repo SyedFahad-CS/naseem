@@ -52,7 +52,8 @@ import app.naseem.ui.Chip
 import app.naseem.ui.Eyebrow
 import app.naseem.ui.LocalBottomInset
 import app.naseem.ui.LocalPalette
-import dev.liquiddroid.compose.LiquidPane
+import androidx.compose.foundation.layout.PaddingValues
+import app.naseem.ui.FlatCard
 import kotlinx.coroutines.CancellationException
 
 /** Searchable list of options (translations or tafsirs), grouped by language with English first. */
@@ -169,7 +170,7 @@ fun TafsirScreen(vm: AppVm, s: UserSettings, repo: QuranRepo, surahs: List<Surah
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+            FlatCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(0.dp), shape = RoundedCornerShape(24.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val a = ayah
                     if (a == null) Body("Loading ayah…", muted = true) else {
@@ -206,7 +207,7 @@ private fun BookmarkRow(repo: QuranRepo, surah: Surah?, sn: Int, an: Int, onOpen
     LaunchedEffect(sn, an) {
         try { ayah = repo.ayahs(sn).getOrNull(an - 1) } catch (e: CancellationException) { throw e } catch (e: Exception) { }
     }
-    LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), onClick = onOpen) {
+    FlatCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(0.dp), shape = RoundedCornerShape(24.dp), onClick = onOpen) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${surah?.english ?: "Surah $sn"} · $sn:$an", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -256,7 +257,7 @@ fun LazyGridScope.bookmarkItems(vm: AppVm, s: UserSettings, repo: QuranRepo, sur
     if (pageMarks.isNotEmpty()) {
         item(key = "bh_pages", span = { GridItemSpan(maxLineSpan) }) { Eyebrow("Pages  ·  ${pageMarks.size}") }
         gridItems(pageMarks.sortedBy { it.second }, key = { "bp_${it.first}" }, span = { GridItemSpan(maxLineSpan) }) { (m, pn) ->
-            LiquidPane(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), onClick = { openPage(pn.coerceIn(1, 604)) }) {
+            FlatCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(0.dp), shape = RoundedCornerShape(24.dp), onClick = { openPage(pn.coerceIn(1, 604)) }) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Page $pn", color = LocalPalette.current.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
