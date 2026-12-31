@@ -33,7 +33,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -42,6 +44,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -58,7 +61,9 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -75,6 +80,7 @@ import app.naseem.data.QuranRepo
 import app.naseem.data.Reciters
 import app.naseem.data.Surah
 import app.naseem.data.UserSettings
+import app.naseem.player.AyahPlayer
 import app.naseem.ui.Body
 import app.naseem.ui.Chip
 import app.naseem.ui.LocalBottomInset
@@ -142,6 +148,7 @@ private fun PagerScreen(
     var zoom by remember { mutableFloatStateOf(MushafPrefs.zoom(ctx)) }
     var ayahMode by remember { mutableStateOf(MushafPrefs.ayahMode(ctx)) }
     var holdTick by remember { mutableIntStateOf(0) }
+    val selectedForPage = rememberUpdatedState(selected)
     val page = pager.currentPage + 1
     val head = firstVerse[page]
     val headSurah = head?.let { surahs.getOrNull(it.first - 1) }
@@ -154,6 +161,15 @@ private fun PagerScreen(
             if (ed.pages == 604) vm.edit { it[Keys.QURAN_PAGE] = idx + 1 }
             vm.edit { it[Keys.QURAN_MODE] = 1 }
             selected = null
+        }
+    }
+    // Warm the neighbouring pages' parsed data off the main thread; only the current page is composed.
+    LaunchedEffect(ed, pager.settledPage) {
+        val idx = pager.settledPage
+        for (i in listOf(idx - 1, idx + 1)) {
+            if (i in 0 until ed.pages) {
+                try { MushafRepo.page(ctx, ed, i + 1) } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+            }
         }
     }
     // remember the surah and ayah at the top of the page too, so "Continue reading" and the verse view pick up from here
@@ -218,9 +234,9 @@ private fun PagerScreen(
                 Text("${ed.label.substringBefore(" ·")} · Page $page of ${ed.pages}", color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
                 if (player.active && !follow) Chip("Follow recitation", false) { follow = true }
             }
-            HorizontalPager(state = pager, reverseLayout = true, beyondViewportPageCount = 1, modifier = Modifier.fillMaxSize(), key = { it }) { idx ->
+            HorizontalPager(state = pager, reverseLayout = true, beyondViewportPageCount = 0, modifier = Modifier.fillMaxSize(), key = { it }) { idx ->
                 MushafPageView(
-                    vm, ed, idx + 1, zoom, ayahMode, selected, onZoom = { z -> zoom = z.coerceIn(1f, 3f); MushafPrefs.setZoom(ctx, zoom) },
+                    vm, ed, idx + 1, zoom, ayahMode, selectedForPage, onZoom = { z -> zoom = z.coerceIn(1f, 3f); MushafPrefs.setZoom(ctx, zoom) },
                     onFirst = { sn, an -> firstVerse[idx + 1] = sn to an },
                     onWord = { w -> player.playWord(ctx, w.surah, w.ayah, w.pos, reciter, w.audio) }, holdTick = holdTick,
                     onSelect = { v -> selected = if (selected == v) null else v },
@@ -282,7 +298,7 @@ internal fun VerseBtn(label: String, icon: QI, onClick: () -> Unit) {
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun MushafPageView(
-    vm: AppVm, ed: Mushaf, n: Int, zoom: Float, ayahMode: Boolean, selected: Pair<Int, Int>?, onZoom: (Float) -> Unit,
+    vm: AppVm, ed: Mushaf, n: Int, zoom: Float, ayahMode: Boolean, selected: State<Pair<Int, Int>?>, onZoom: (Float) -> Unit,
     onFirst: (Int, Int) -> Unit, onSelect: (Pair<Int, Int>?) -> Unit, onStep: (Int) -> Unit, nameOf: (Int) -> String,
     onWord: (MWord) -> Unit, holdTick: Int,
 ) {
@@ -326,10 +342,8 @@ private fun MushafPageView(
         return
     }
 
-    val zoomNow by androidx.compose.runtime.rememberUpdatedState(zoom)
+    val zoomNow by rememberUpdatedState(zoom)
     val hScroll = rememberScrollState()
-    val vk = if (player.active) "${player.surah}:${player.current}" else ""
-    val gold = if (p.dark) Color(0xFFD9B863) else Color(0xFF8A6D2F)
     val indo = ed.indopak
 
     BoxWithConstraints(
@@ -367,38 +381,18 @@ private fun MushafPageView(
         // "Ayah per line" wraps words inside each ayah, so the size must not be the full-line fit (that left one or two words per line)
         val fs = if (ayahMode) min(fitted, 30f * density.density) else fitted
         val fsSp = with(density) { fs.toSp() }
-
+        val wordGap = with(density) { (fs * 0.28f).toDp() }
         val hold = remember(holdTick) { MushafPrefs.wordHold(ctx) }
-        var tipFor by remember(ed, n) { mutableStateOf<MWord?>(null) }
-        val word: @Composable (MWord) -> Unit = { w ->
-            val inVerse = selected != null && w.surah == selected.first && w.ayah == selected.second
-            val active = w.verse == vk && !w.end && w.pos == player.word
-            val tapped = !w.end && player.tapSurah == w.surah && player.tapAyah == w.ayah && player.tapPos == w.pos
-            val fam = if (indo) indoFam else (fams[w.page] ?: FontFamily.Serif)
-            Box {
-            Text(
-                w.text,
-                color = if (w.end) gold else p.text,
-                style = TextStyle(fontSize = fsSp, lineHeight = fsSp * (if (indo) 2.1f else 1.7f), fontFamily = fam, fontWeight = FontWeight.Normal),
-                softWrap = false,
-                modifier = Modifier
-                    .background(if (tapped) WordTapColor.copy(alpha = 0.34f) else if (active) p.accent.copy(alpha = 0.32f) else if (inVerse) p.accent.copy(alpha = 0.22f) else Color.Transparent, RoundedCornerShape(4.dp))
-                    .combinedClickable(
-                        onClick = { onSelect(w.surah to w.ayah); if (!w.end) onWord(w) },
-                        onLongClick = { if (!w.end) tipFor = w },
-                    ),
-            )
-            if (tipFor == w) WordTip(wordTipText(hold, w.gloss, w.translit)) { tipFor = null }
-            }
-        }
         // "Ayah per line": the same words, regrouped so every ayah starts on its own line and wraps within itself
-        val rows: List<List<MWord>> = if (!ayahMode) pg.lines else buildList {
-            var cur = ArrayList<MWord>()
-            for (w in pg.lines.flatten()) {
-                if (cur.isNotEmpty() && cur.last().verse != w.verse) { add(cur); cur = ArrayList() }
-                cur.add(w)
+        val rows: List<List<MWord>> = remember(pg, ayahMode) {
+            if (!ayahMode) pg.lines else buildList {
+                var cur = ArrayList<MWord>()
+                for (w in pg.lines.flatten()) {
+                    if (cur.isNotEmpty() && cur.last().verse != w.verse) { add(cur); cur = ArrayList() }
+                    cur.add(w)
+                }
+                if (cur.isNotEmpty()) add(cur)
             }
-            if (cur.isNotEmpty()) add(cur)
         }
         Column(
             Modifier.fillMaxSize().horizontalScroll(hScroll).verticalScroll(rememberScrollState()).padding(bottom = 24.dp + LocalBottomInset.current),
@@ -433,19 +427,9 @@ private fun MushafPageView(
                         }
                     }
                     val short = !ayahMode && (narrow || natural.getOrElse(i) { widest } < widest * 0.86f)
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                        if (ayahMode) {
-                            FlowRow(
-                                Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(with(density) { (fs * 0.28f).toDp() }),
-                                verticalArrangement = Arrangement.spacedBy(0.dp),
-                            ) { line.forEach { w -> word(w) } }
-                        } else Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = if (short) Arrangement.spacedBy(with(density) { (fs * 0.28f).toDp() }, Alignment.CenterHorizontally) else Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) { line.forEach { w -> word(w) } }
-                    }
+                    MushafLine(
+                        player, line, ayahMode, short, wordGap, fsSp, indo, indoFam, fams, hold, selected, onSelect, onWord,
+                    )
                     if (ayahMode) Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
                 }
                 Text("$n", color = p.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
@@ -456,6 +440,82 @@ private fun MushafPageView(
             }
           }
         }
+    }
+}
+
+private data class MushafLineMarks(
+    val activeSurah: Int = 0,
+    val activeAyah: Int = 0,
+    val activeWord: Int = 0,
+    val tapSurah: Int = 0,
+    val tapAyah: Int = 0,
+    val tapPos: Int = 0,
+    val selSurah: Int = 0,
+    val selAyah: Int = 0,
+)
+
+/** One printed line of words. Its highlight state is derived here so moving the recitation only invalidates the line it touches. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun MushafLine(
+    player: AyahPlayer, line: List<MWord>, ayahMode: Boolean, short: Boolean, gap: Dp,
+    fsSp: TextUnit, indo: Boolean, indoFam: FontFamily, fams: Map<Int, FontFamily>, hold: String,
+    selected: State<Pair<Int, Int>?>, onSelect: (Pair<Int, Int>?) -> Unit, onWord: (MWord) -> Unit,
+) {
+    val p = LocalPalette.current
+    val gold = if (p.dark) Color(0xFFD9B863) else Color(0xFF8A6D2F)
+    var tipFor by remember(line) { mutableStateOf<MWord?>(null) }
+    val marks by remember(player, line, selected) {
+        derivedStateOf {
+            val activeHere = player.active && line.any { !it.end && it.surah == player.surah && it.ayah == player.current && it.pos == player.word }
+            val tapHere = line.any { !it.end && it.surah == player.tapSurah && it.ayah == player.tapAyah && it.pos == player.tapPos }
+            val sel = selected.value
+            val selHere = sel != null && line.any { it.surah == sel.first && it.ayah == sel.second }
+            MushafLineMarks(
+                activeSurah = if (activeHere) player.surah else 0,
+                activeAyah = if (activeHere) player.current else 0,
+                activeWord = if (activeHere) player.word else 0,
+                tapSurah = if (tapHere) player.tapSurah else 0,
+                tapAyah = if (tapHere) player.tapAyah else 0,
+                tapPos = if (tapHere) player.tapPos else 0,
+                selSurah = if (selHere) sel!!.first else 0,
+                selAyah = if (selHere) sel!!.second else 0,
+            )
+        }
+    }
+    val word: @Composable (MWord) -> Unit = { w ->
+        val inVerse = marks.selSurah == w.surah && marks.selAyah == w.ayah
+        val active = !w.end && marks.activeSurah == w.surah && marks.activeAyah == w.ayah && marks.activeWord == w.pos
+        val tapped = !w.end && marks.tapSurah == w.surah && marks.tapAyah == w.ayah && marks.tapPos == w.pos
+        val fam = if (indo) indoFam else (fams[w.page] ?: FontFamily.Serif)
+        Box {
+            Text(
+                w.text,
+                color = if (w.end) gold else p.text,
+                style = TextStyle(fontSize = fsSp, lineHeight = fsSp * (if (indo) 2.1f else 1.7f), fontFamily = fam, fontWeight = FontWeight.Normal),
+                softWrap = false,
+                modifier = Modifier
+                    .background(if (tapped) WordTapColor.copy(alpha = 0.34f) else if (active) p.accent.copy(alpha = 0.32f) else if (inVerse) p.accent.copy(alpha = 0.22f) else Color.Transparent, RoundedCornerShape(4.dp))
+                    .combinedClickable(
+                        onClick = { onSelect(w.surah to w.ayah); if (!w.end) onWord(w) },
+                        onLongClick = { if (!w.end) tipFor = w },
+                    ),
+            )
+            if (tipFor == w) WordTip(wordTipText(hold, w.gloss, w.translit)) { tipFor = null }
+        }
+    }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        if (ayahMode) {
+            FlowRow(
+                Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(gap),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+            ) { line.forEach { w -> word(w) } }
+        } else Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = if (short) Arrangement.spacedBy(gap, Alignment.CenterHorizontally) else Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) { line.forEach { w -> word(w) } }
     }
 }
 

@@ -35,20 +35,28 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
@@ -62,7 +70,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.naseem.AppVm
@@ -76,6 +86,7 @@ import app.naseem.data.QuranTranslations
 import app.naseem.data.Reciters
 import app.naseem.data.Surah
 import app.naseem.data.UserSettings
+import app.naseem.player.AyahPlayer
 import app.naseem.ui.Body
 import app.naseem.ui.Chip
 import app.naseem.ui.LocalBottomInset
@@ -92,8 +103,32 @@ private const val CH = 4
 private const val LEAD = 2
 
 private class WSpan(val ayah: Int, val pos: Int, val start: Int, val end: Int)
+private class ASpan(val ayah: Int, val start: Int, val end: Int)
 
 private fun arabicDigits(n: Int) = n.toString().map { '٠' + (it - '0') }.joinToString("")
+
+/** Draws a soft highlight behind a text range from the already-computed layout, without rebuilding the layout. */
+private fun DrawScope.drawRangeBackground(layout: TextLayoutResult, start: Int, end: Int, color: Color, radius: Float) {
+    if (end <= start || color.alpha <= 0f) return
+    val maxIndex = (layout.layoutInput.text.length - 1).coerceAtLeast(0)
+    val s = start.coerceIn(0, maxIndex)
+    val e = (end - 1).coerceIn(s, maxIndex)
+    val firstLine = layout.getLineForOffset(s)
+    val lastLine = layout.getLineForOffset(e)
+    for (line in firstLine..lastLine) {
+        val lineStart = layout.getLineStart(line)
+        val lineEnd = layout.getLineEnd(line)
+        val a = maxOf(s, lineStart)
+        val b = minOf(e, lineEnd - 1).coerceAtLeast(a)
+        val ra = layout.getBoundingBox(a)
+        val rb = layout.getBoundingBox(b)
+        val left = minOf(ra.left, rb.left)
+        val right = maxOf(ra.right, rb.right)
+        val top = layout.getLineTop(line)
+        val bottom = layout.getLineBottom(line)
+        drawRoundRect(color, topLeft = Offset(left, top), size = Size(right - left, bottom - top), cornerRadius = CornerRadius(radius, radius))
+    }
+}
 
 /**
  * Reading, as on Quran.com: one surah as the printed lines, full width and stacked page after page (no page frame), with the surah card and its
@@ -119,6 +154,7 @@ internal fun ReadingFlow(
     var retry by remember { mutableIntStateOf(0) }
     var translationView by remember { mutableStateOf(false) }
     var selected by remember(surah.number) { mutableStateOf<Int?>(null) }
+    val selectedForPage = rememberUpdatedState(selected)
     var follow by remember(surah.number) { mutableStateOf(true) }
     var auto by remember { mutableStateOf(false) }
     var memorise by remember { mutableStateOf<Int?>(null) }
@@ -266,7 +302,7 @@ internal fun ReadingFlow(
                             // the printed lines, page after page, full width; the banner and bismillah are drawn where the surah starts
                             items(r.last - r.first + 1, key = { "p${r.first + it}" }) { i ->
                                 val n = r.first + i
-                                ReadingPage(vm, ed, n, surah.number, hold, selected, onFirst = { a -> firstAyah[n] = a }, onWord = { w -> player.playWord(ctx, w.surah, w.ayah, w.pos, reciter, w.audio) }, onSelect = { a -> selected = if (selected == a) null else a })
+                                ReadingPage(vm, ed, n, surah.number, hold, selectedForPage, onFirst = { a -> firstAyah[n] = a }, onWord = { w -> player.playWord(ctx, w.surah, w.ayah, w.pos, reciter, w.audio) }, onSelect = { a -> selected = if (selected == a) null else a })
                             }
                         } else if (list != null) {
                             item(key = "bism") {
@@ -284,13 +320,15 @@ internal fun ReadingFlow(
                                         hiWord = if (playingHere && player.current in first..last) player.word else 0,
                                         selAyah = selected?.takeIf { it in first..last } ?: 0,
                                         tapAyah = if (player.tapSurah == surah.number && player.tapAyah in first..last) player.tapAyah else 0,
-                                        tapPos = player.tapPos,
+                                        tapPos = if (player.tapSurah == surah.number && player.tapAyah in first..last) player.tapPos else 0,
                                     ) { a, pos ->
                                         selected = a
                                         player.playWord(ctx, surah.number, a, pos, reciter, words?.get(a)?.firstOrNull { it.pos == pos }?.audio)
                                     }
                                 } else {
-                                    TranslationChunk(chunk, trMap, trLayout, trSizeSp, selected, playingHere, player.current) { a -> selected = if (selected == a) null else a }
+                                    val curHere = if (playingHere && player.current in first..last) player.current else 0
+                                    val selHere = selected?.takeIf { it in first..last }
+                                    TranslationChunk(chunk, trMap, trLayout, trSizeSp, selHere, playingHere && curHere != 0, curHere) { a -> selected = if (selected == a) null else a }
                                 }
                             }
                         }
@@ -339,18 +377,16 @@ internal fun ReadingFlow(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ReadingPage(
-    vm: AppVm, ed: Mushaf, n: Int, surahNo: Int, hold: String, selected: Int?,
+    vm: AppVm, ed: Mushaf, n: Int, surahNo: Int, hold: String, selected: State<Int?>,
     onFirst: (Int) -> Unit, onWord: (MWord) -> Unit, onSelect: (Int) -> Unit,
 ) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
     val density = LocalDensity.current
-    val player = vm.player
     var page by remember(ed, n) { mutableStateOf<MPage?>(null) }
     var fams by remember(ed, n) { mutableStateOf<Map<Int, FontFamily>>(emptyMap()) }
     var failed by remember(ed, n) { mutableStateOf<String?>(null) }
     var retry by remember(ed, n) { mutableIntStateOf(0) }
-    var tipFor by remember(ed, n) { mutableStateOf<MWord?>(null) }
     val sura = remember { FontFamily(Font("fonts/sura_names.ttf", ctx.assets)) }
     val indoFace = remember { android.graphics.Typeface.createFromAsset(ctx.assets, "fonts/indopak_nastaleeq.ttf") }
     val indoFam = remember { FontFamily(indoFace) }
@@ -381,7 +417,6 @@ private fun ReadingPage(
     }
 
     val indo = ed.indopak
-    val gold = if (p.dark) Color(0xFFD9B863) else Color(0xFF8A6D2F)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val narrow = ed == Mushaf.MADANI && n <= 2
         val availPx = with(density) { maxWidth.toPx() } * (if (narrow) 0.8f else 1f)
@@ -424,41 +459,83 @@ private fun ReadingPage(
                 }
                 val short = narrow || natural.getOrElse(i) { widest } < widest * 0.86f
                 val partial = line.size < full.size
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = if (partial) Arrangement.spacedBy(gap) else if (short) Arrangement.spacedBy(gap, Alignment.CenterHorizontally) else Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        line.forEach { w ->
-                            val active = !w.end && player.active && player.surah == w.surah && player.current == w.ayah && player.word == w.pos
-                            val tapped = !w.end && player.tapSurah == w.surah && player.tapAyah == w.ayah && player.tapPos == w.pos
-                            val inAyah = selected == w.ayah
-                            val playing = player.active && player.surah == w.surah && player.current == w.ayah
-                            Box {
-                                Text(
-                                    w.text,
-                                    color = if (w.end) gold else p.text,
-                                    style = TextStyle(fontSize = fsSp, lineHeight = fsSp * (if (indo) 2.1f else 1.7f), fontFamily = if (indo) indoFam else (fams[w.page] ?: FontFamily.Serif), fontWeight = FontWeight.Normal),
-                                    softWrap = false,
-                                    modifier = Modifier
-                                        .background(
-                                            if (tapped) WordTapColor.copy(alpha = 0.34f) else if (active) p.accent.copy(alpha = 0.32f) else if (inAyah) p.accent.copy(alpha = 0.18f) else if (playing) p.accent.copy(alpha = 0.08f) else Color.Transparent,
-                                            RoundedCornerShape(4.dp),
-                                        )
-                                        .combinedClickable(
-                                            onClick = { onSelect(w.ayah); if (!w.end) onWord(w) },
-                                            onLongClick = { if (!w.end) tipFor = w },
-                                        ),
-                                )
-                                if (tipFor == w) WordTip(wordTipText(hold, w.gloss, w.translit)) { tipFor = null }
-                            }
-                        }
-                    }
-                }
+                ReadingLine(
+                    vm.player, line, surahNo, selected, fsSp, gap, partial, short, indo, indoFam, fams, hold, onWord, onSelect,
+                )
             }
             Text("$n", color = p.muted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp))
             Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
+        }
+    }
+}
+
+private data class ReadingLineMarks(
+    val playingAyah: Int = 0,
+    val activeAyah: Int = 0,
+    val activeWord: Int = 0,
+    val tapAyah: Int = 0,
+    val tapPos: Int = 0,
+    val selectedAyah: Int = 0,
+)
+
+/** One printed line of a surah. Only the line whose highlight changed recomposes when recitation or selection moves. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ReadingLine(
+    player: AyahPlayer, line: List<MWord>, surahNo: Int, selected: State<Int?>,
+    fsSp: TextUnit, gap: Dp, partial: Boolean, short: Boolean, indo: Boolean, indoFam: FontFamily,
+    fams: Map<Int, FontFamily>, hold: String, onWord: (MWord) -> Unit, onSelect: (Int) -> Unit,
+) {
+    val p = LocalPalette.current
+    val gold = if (p.dark) Color(0xFFD9B863) else Color(0xFF8A6D2F)
+    var tipFor by remember(line) { mutableStateOf<MWord?>(null) }
+    val marks by remember(player, line, selected, surahNo) {
+        derivedStateOf {
+            val playingHere = player.active && player.surah == surahNo && line.any { it.ayah == player.current }
+            val activeHere = playingHere && line.any { !it.end && it.ayah == player.current && it.pos == player.word }
+            val tapHere = player.tapSurah != 0 && line.any { !it.end && it.surah == player.tapSurah && it.ayah == player.tapAyah && it.pos == player.tapPos }
+            val sel = selected.value
+            val selHere = sel != null && line.any { it.ayah == sel }
+            ReadingLineMarks(
+                playingAyah = if (playingHere) player.current else 0,
+                activeAyah = if (activeHere) player.current else 0,
+                activeWord = if (activeHere) player.word else 0,
+                tapAyah = if (tapHere) player.tapAyah else 0,
+                tapPos = if (tapHere) player.tapPos else 0,
+                selectedAyah = if (selHere) sel!! else 0,
+            )
+        }
+    }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = if (partial) Arrangement.spacedBy(gap) else if (short) Arrangement.spacedBy(gap, Alignment.CenterHorizontally) else Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            line.forEach { w ->
+                val active = !w.end && marks.activeAyah == w.ayah && marks.activeWord == w.pos
+                val tapped = !w.end && marks.tapAyah == w.ayah && marks.tapPos == w.pos
+                val inAyah = marks.selectedAyah == w.ayah
+                val playing = marks.playingAyah == w.ayah
+                Box {
+                    Text(
+                        w.text,
+                        color = if (w.end) gold else p.text,
+                        style = TextStyle(fontSize = fsSp, lineHeight = fsSp * (if (indo) 2.1f else 1.7f), fontFamily = if (indo) indoFam else (fams[w.page] ?: FontFamily.Serif), fontWeight = FontWeight.Normal),
+                        softWrap = false,
+                        modifier = Modifier
+                            .background(
+                                if (tapped) WordTapColor.copy(alpha = 0.34f) else if (active) p.accent.copy(alpha = 0.32f) else if (inAyah) p.accent.copy(alpha = 0.18f) else if (playing) p.accent.copy(alpha = 0.08f) else Color.Transparent,
+                                RoundedCornerShape(4.dp),
+                            )
+                            .combinedClickable(
+                                onClick = { onSelect(w.ayah); if (!w.end) onWord(w) },
+                                onLongClick = { if (!w.end) tipFor = w },
+                            ),
+                    )
+                    if (tipFor == w) WordTip(wordTipText(hold, w.gloss, w.translit)) { tipFor = null }
+                }
+            }
         }
     }
 }
@@ -474,43 +551,43 @@ private fun ArabicChunk(
 ) {
     val p = LocalPalette.current
     val gold = if (p.dark) Color(0xFFD9B863) else Color(0xFF8A6D2F)
-    val built = remember(chunk, words, indo, hiAyah, hiWord, selAyah, tapAyah, tapPos, p.accent, p.text, gold) {
+    // The layout text and its spans never change with the highlight; highlights are drawn behind the laid-out text.
+    val built = remember(chunk, words, indo, gold) {
         val spans = ArrayList<WSpan>()
+        val ayahSpans = ArrayList<ASpan>()
         val text = buildAnnotatedString {
             chunk.forEach { a ->
-                val soft = when { a.number == hiAyah -> p.accent.copy(alpha = 0.10f); a.number == selAyah -> p.accent.copy(alpha = 0.16f); else -> Color.Transparent }
-                withStyle(SpanStyle(background = soft)) {
-                    val ws = words?.get(a.number)
-                    if (ws != null && ws.isNotEmpty()) {
-                        ws.forEach { w ->
-                            val start = length
-                            val t = if (indo && w.indo.isNotBlank()) w.indo else w.arabic
-                            if (a.number == tapAyah && w.pos == tapPos) withStyle(SpanStyle(color = WordTapColor, background = WordTapColor.copy(alpha = 0.32f), fontWeight = FontWeight.Bold)) { append(t) }
-                            else if (a.number == hiAyah && w.pos == hiWord) withStyle(SpanStyle(color = p.accent, background = p.accent.copy(alpha = 0.32f), fontWeight = FontWeight.Bold)) { append(t) } else append(t)
-                            spans += WSpan(a.number, w.pos, start, length)
-                            append(" ")
-                        }
-                    } else {
-                        // word data not loaded (yet): the plain text, split on spaces
-                        a.arabic.split(" ").filter { it.isNotBlank() }.forEachIndexed { i, t ->
-                            val start = length
-                            if (a.number == hiAyah) withStyle(SpanStyle(color = p.accent)) { append(t) } else append(t)
-                            spans += WSpan(a.number, i + 1, start, length)
-                            append(" ")
-                        }
+                val aStart = length
+                val ws = words?.get(a.number)
+                if (ws != null && ws.isNotEmpty()) {
+                    ws.forEach { w ->
+                        val start = length
+                        val t = if (indo && w.indo.isNotBlank()) w.indo else w.arabic
+                        append(t)
+                        spans += WSpan(a.number, w.pos, start, length)
+                        append(" ")
                     }
-                    withStyle(SpanStyle(color = gold)) { append("﴿" + arabicDigits(a.number) + "﴾") }
+                } else {
+                    // word data not loaded (yet): the plain text, split on spaces
+                    a.arabic.split(" ").filter { it.isNotBlank() }.forEachIndexed { i, t ->
+                        val start = length
+                        append(t)
+                        spans += WSpan(a.number, i + 1, start, length)
+                        append(" ")
+                    }
                 }
+                withStyle(SpanStyle(color = gold)) { append("﴿" + arabicDigits(a.number) + "﴾") }
+                ayahSpans += ASpan(a.number, aStart, length)
                 append("  ")
             }
         }
-        text to spans
+        Triple(text, spans, ayahSpans)
     }
-    val (text, spans) = built
+    val (text, spans, ayahSpans) = built
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     var tip by remember { mutableStateOf<Triple<Int, Int, IntOffset>?>(null) }
-    val onWordNow by androidx.compose.runtime.rememberUpdatedState(onWord)
-    fun hit(l: TextLayoutResult, off: androidx.compose.ui.geometry.Offset): WSpan? {
+    val onWordNow by rememberUpdatedState(onWord)
+    fun hit(l: TextLayoutResult, off: Offset): WSpan? {
         val i = l.getOffsetForPosition(off)
         return spans.firstOrNull { i >= it.start && i <= it.end }
     }
@@ -518,12 +595,29 @@ private fun ArabicChunk(
         Text(
             text, color = p.text, onTextLayout = { layout = it },
             style = TextStyle(fontSize = fontSp.sp, lineHeight = (fontSp * (if (indo) 2.2f else 1.95f)).sp, textAlign = TextAlign.Justify, textDirection = TextDirection.Rtl, fontFamily = if (indo) indoFont else FontFamily.Serif),
-            modifier = Modifier.fillMaxWidth().pointerInput(spans) {
-                detectTapGestures(
-                    onTap = { off -> layout?.let { l -> hit(l, off)?.let { onWordNow(it.ayah, it.pos) } } },
-                    onLongPress = { off -> layout?.let { l -> hit(l, off)?.let { sp -> tip = Triple(sp.ayah, sp.pos, IntOffset(off.x.toInt(), (off.y - 90f).toInt().coerceAtLeast(0))) } } },
-                )
-            },
+            modifier = Modifier.fillMaxWidth()
+                .drawBehind {
+                    val l = layout ?: return@drawBehind
+                    val radius = 4.dp.toPx()
+                    for (a in ayahSpans) {
+                        val color = when { a.ayah == hiAyah -> p.accent.copy(alpha = 0.10f); a.ayah == selAyah -> p.accent.copy(alpha = 0.16f); else -> null }
+                        if (color != null) drawRangeBackground(l, a.start, a.end, color, radius)
+                    }
+                    for (w in spans) {
+                        val color = when {
+                            w.ayah == tapAyah && w.pos == tapPos -> WordTapColor.copy(alpha = 0.32f)
+                            w.ayah == hiAyah && w.pos == hiWord -> p.accent.copy(alpha = 0.32f)
+                            else -> null
+                        }
+                        if (color != null) drawRangeBackground(l, w.start, w.end, color, radius)
+                    }
+                }
+                .pointerInput(spans) {
+                    detectTapGestures(
+                        onTap = { off -> layout?.let { l -> hit(l, off)?.let { onWordNow(it.ayah, it.pos) } } },
+                        onLongPress = { off -> layout?.let { l -> hit(l, off)?.let { sp -> tip = Triple(sp.ayah, sp.pos, IntOffset(off.x.toInt(), (off.y - 90f).toInt().coerceAtLeast(0))) } } },
+                    )
+                },
         )
         tip?.let { (a, pos, at) ->
             val w = words?.get(a)?.firstOrNull { it.pos == pos }
@@ -551,28 +645,45 @@ private fun TranslationChunk(chunk: List<Ayah>, trMap: Map<Int, String>?, layout
             }
         }
     } else {
-        val spans = ArrayList<Triple<Int, Int, Int>>()
-        val text = buildAnnotatedString {
-            chunk.forEach { a ->
-                val st = length
-                withStyle(SpanStyle(color = p.accent, fontWeight = FontWeight.Bold, fontSize = (size * 0.8f).sp)) { append("${a.number} ") }
-                val on = (playingHere && current == a.number) || selected == a.number
-                if (on) withStyle(SpanStyle(background = p.accent.copy(alpha = 0.16f))) { append(textOf(a)) } else append(textOf(a))
-                spans += Triple(a.number, st, length)
-                append("  ")
+        val built = remember(chunk, trMap, size, p.accent) {
+            val spans = ArrayList<Triple<Int, Int, Int>>()
+            val highlightSpans = ArrayList<Triple<Int, Int, Int>>()
+            val text = buildAnnotatedString {
+                chunk.forEach { a ->
+                    val st = length
+                    withStyle(SpanStyle(color = p.accent, fontWeight = FontWeight.Bold, fontSize = (size * 0.8f).sp)) { append("${a.number} ") }
+                    val hs = length
+                    append(textOf(a))
+                    spans += Triple(a.number, st, length)
+                    highlightSpans += Triple(a.number, hs, length)
+                    append("  ")
+                }
             }
+            text to (spans to highlightSpans)
         }
+        val (text, pair) = built
+        val spans = pair.first
+        val highlightSpans = pair.second
         var lay by remember { mutableStateOf<TextLayoutResult?>(null) }
         Text(
             text, color = p.text, fontSize = size.sp, lineHeight = (size * 1.6f).sp, textAlign = if (layout == "just") TextAlign.Justify else TextAlign.Start,
             onTextLayout = { lay = it },
-            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).pointerInput(chunk) {
-                detectTapGestures { pos ->
-                    val l = lay ?: return@detectTapGestures
-                    val i = l.getOffsetForPosition(pos)
-                    spans.firstOrNull { i >= it.second && i < it.third }?.let { onTap(it.first) }
+            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
+                .drawBehind {
+                    val l = lay ?: return@drawBehind
+                    for (sp in highlightSpans) {
+                        if ((playingHere && current == sp.first) || selected == sp.first) {
+                            drawRangeBackground(l, sp.second, sp.third, p.accent.copy(alpha = 0.16f), 4.dp.toPx())
+                        }
+                    }
                 }
-            },
+                .pointerInput(spans) {
+                    detectTapGestures { pos ->
+                        val l = lay ?: return@detectTapGestures
+                        val i = l.getOffsetForPosition(pos)
+                        spans.firstOrNull { i >= it.second && i < it.third }?.let { onTap(it.first) }
+                    }
+                },
         )
     }
 }

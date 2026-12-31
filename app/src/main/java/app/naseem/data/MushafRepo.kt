@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.util.LinkedHashMap
 import java.io.File
 
 /**
@@ -73,6 +74,22 @@ object MushafRepo {
 
     private fun dir(ctx: Context) = File(ctx.filesDir, "mushaf").also { it.mkdirs() }
 
+    /** Parsed pages for the last few pages read; small on purpose (a page is a few hundred words). */
+    private val pageCache = object {
+        private val map = LinkedHashMap<String, MPage>()
+        fun get(key: String): MPage? = synchronized(map) {
+            val v = map[key]
+            if (v != null) {
+                map.moveToEnd(key)
+                v
+            } else null
+        }
+        fun put(key: String, v: MPage) = synchronized(map) {
+            map[key] = v
+            while (map.size > 6) map.values.iterator().next()
+        }
+    }
+
     fun savedPages(ctx: Context): Int = (1..604).count { File(dir(ctx), "qcf_$it.json").let { f -> f.exists() && f.length() > 0 } }
 
     /** Tries Quran.com, then its content-delivery twin; only a body that really holds verses is kept (and cached). */
@@ -91,6 +108,8 @@ object MushafRepo {
     private fun digits(n: Int) = n.toString().map { '٠' + (it - '0') }.joinToString("")
 
     suspend fun page(ctx: Context, ed: Mushaf, n: Int): MPage = withContext(Dispatchers.IO) {
+        val cacheKey = "${ed.key}:$n"
+        pageCache.get(cacheKey)?.let { return@withContext it }
         val f = File(dir(ctx), (if (ed.qcf) "qcf_$n" else "${ed.key}2_$n") + ".json")
         val cached = if (f.exists() && f.length() > 0) f.readText() else null
         val body = if (cached != null && runCatching { JSONObject(cached).getJSONArray("verses").length() > 0 }.getOrDefault(false)) cached else {
@@ -123,7 +142,9 @@ object MushafRepo {
                 byLine.getOrPut(line) { mutableListOf() } += MWord(vk, w.optInt("position"), text, end, w.optInt("v1_page", n), w.optJSONObject("translation")?.optString("text").orEmpty(), w.optJSONObject("transliteration")?.optString("text").orEmpty(), w.optString("audio_url"))
             }
         }
-        MPage(n, juz, byLine.values.map { it.toList() })
+        val pg = MPage(n, juz, byLine.values.map { it.toList() })
+        if (pg.lines.isNotEmpty()) pageCache.put(cacheKey, pg)
+        pg
     }
 
     suspend fun pageOfVerse(ctx: Context, ed: Mushaf, surah: Int, ayah: Int): Int? = withContext(Dispatchers.IO) {
