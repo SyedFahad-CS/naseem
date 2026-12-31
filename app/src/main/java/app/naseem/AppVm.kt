@@ -41,14 +41,48 @@ class AppVm(app: Application) : AndroidViewModel(app) {
             if (l != null) player.surahInfo = { n -> l.getOrNull(n - 1)?.let { it.english to it.ayahs } }
         }
         viewModelScope.launch { reciters.value = runCatching { Reciters.list(app) }.getOrDefault(reciters.value) }
-        // Anything that changes prayer times or how a widget looks reschedules reminders and refreshes widgets.
+        // Prayer/reminder settings reschedule alarms and refresh widgets. Appearance and widget-only settings refresh
+        // widgets without touching alarms. Everything else is ignored here.
         viewModelScope.launch {
             repo.flow
-                .map { listOf(it.place, it.method, it.hanafi, it.highLat, it.adjust, it.notify, it.theme, it.accent, it.amoled, it.accentHue, it.use24, it.hijriOffset, it.occasionNotify, it.occasionKinds, it.suhoorDuas, it.iftarDuas) }
+                .map {
+                    PrayerKeys(
+                        place = it.place,
+                        method = it.method,
+                        hanafi = it.hanafi,
+                        highLat = it.highLat,
+                        adjust = it.adjust,
+                        notify = it.notify,
+                        occasionNotify = it.occasionNotify,
+                        occasionKinds = it.occasionKinds,
+                        hijriOffset = it.hijriOffset,
+                    )
+                }
                 .distinctUntilChanged()
                 .collect {
                     runCatching { Adhan.reschedule(getApplication()) }
                     runCatching { OccasionAlerts.reschedule(getApplication()) }
+                    runCatching { WidgetUpdater.updateAll(getApplication()) }
+                }
+        }
+        viewModelScope.launch {
+            repo.flow
+                .map {
+                    WidgetKeys(
+                        theme = it.theme,
+                        accent = it.accent,
+                        amoled = it.amoled,
+                        accentHue = it.accentHue,
+                        use24 = it.use24,
+                        suhoorDuas = it.suhoorDuas,
+                        iftarDuas = it.iftarDuas,
+                        tasbeehPreset = it.tasbeehPreset,
+                        tasbeehTarget = it.tasbeehTarget,
+                        tasbeehCount = it.tasbeehCount,
+                    )
+                }
+                .distinctUntilChanged()
+                .collect {
                     runCatching { WidgetUpdater.updateAll(getApplication()) }
                 }
         }
@@ -80,3 +114,28 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         super.onCleared()
     }
 }
+
+private data class PrayerKeys(
+    val place: Place?,
+    val method: Int,
+    val hanafi: Boolean,
+    val highLat: Int,
+    val adjust: List<Int>,
+    val notify: Int,
+    val occasionNotify: Int,
+    val occasionKinds: Int,
+    val hijriOffset: Int,
+)
+
+private data class WidgetKeys(
+    val theme: Int,
+    val accent: Int,
+    val amoled: Boolean,
+    val accentHue: Int,
+    val use24: Boolean,
+    val suhoorDuas: String,
+    val iftarDuas: String,
+    val tasbeehPreset: Int,
+    val tasbeehTarget: Int,
+    val tasbeehCount: Int,
+)

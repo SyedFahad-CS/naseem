@@ -1,5 +1,7 @@
 package app.naseem.widget
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.res.Configuration
 import androidx.compose.runtime.Composable
@@ -43,14 +45,21 @@ import java.time.Duration
 import java.time.ZonedDateTime
 
 object WidgetUpdater {
+    private val widgets: List<Pair<Class<*>, GlanceAppWidget>> = listOf(
+        NextPrayerWidgetReceiver::class.java to NextPrayerWidget(),
+        MealWidgetReceiver::class.java to MealWidget(),
+        QuoteWidgetReceiver::class.java to QuoteWidget(),
+        CountdownWidgetReceiver::class.java to CountdownWidget(),
+        TasbeehWidgetReceiver::class.java to TasbeehWidget(),
+        HijriWidgetReceiver::class.java to HijriWidget(),
+        CustomWidgetReceiver::class.java to CustomWidget(),
+    )
+
     suspend fun updateAll(ctx: Context) {
-        NextPrayerWidget().updateAll(ctx)
-        MealWidget().updateAll(ctx)
-        QuoteWidget().updateAll(ctx)
-        CountdownWidget().updateAll(ctx)
-        TasbeehWidget().updateAll(ctx)
-        HijriWidget().updateAll(ctx)
-        CustomWidget().updateAll(ctx)
+        val manager = AppWidgetManager.getInstance(ctx)
+        for ((receiver, widget) in widgets) {
+            if (manager.getAppWidgetIds(ComponentName(ctx, receiver)).isNotEmpty()) widget.updateAll(ctx)
+        }
         WidgetSchedule.schedule(ctx)
     }
 }

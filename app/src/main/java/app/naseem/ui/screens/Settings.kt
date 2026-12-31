@@ -244,8 +244,15 @@ fun SettingsScreen(vm: AppVm, s: UserSettings, back: () -> Unit) {
                 }
                 Body(AccentNames.getOrElse(s.accent) { "" }, muted = true, size = 12)
                 if (s.accent == 5) {
+                    var hue by androidx.compose.runtime.saveable.rememberSaveable(s.accentHue) { mutableStateOf(s.accentHue.toFloat()) }
                     Body("Hue", muted = true, size = 12)
-                    app.naseem.ui.NaseemSlider(s.glassUi, s.accentHue.toFloat(), { v -> vm.edit { it[Keys.ACCENT_HUE] = v.toInt() } }, 0f..359f)
+                    app.naseem.ui.NaseemSlider(
+                        glass = s.glassUi,
+                        value = hue,
+                        onValueChange = { hue = it },
+                        valueRange = 0f..359f,
+                        onValueChangeFinished = { vm.edit { it[Keys.ACCENT_HUE] = hue.toInt().coerceIn(0, 359) } },
+                    )
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

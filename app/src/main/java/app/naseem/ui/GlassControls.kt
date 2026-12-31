@@ -23,11 +23,29 @@ fun NaseemSwitch(glass: Boolean, checked: Boolean, onCheckedChange: (Boolean) ->
 }
 
 @Composable
-fun NaseemSlider(glass: Boolean, value: Float, onValueChange: (Float) -> Unit, valueRange: ClosedFloatingPointRange<Float>) {
+fun NaseemSlider(
+    glass: Boolean,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+    onValueChangeFinished: () -> Unit = {},
+) {
     if (!glass) {
         val p = LocalPalette.current
-        MaterialSlider(value = value, onValueChange = onValueChange, valueRange = valueRange, colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.line))
+        MaterialSlider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = valueRange,
+            onValueChangeFinished = onValueChangeFinished,
+            colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.line),
+        )
         return
     }
-    LiquidSlider(value = value, onValueChange = onValueChange, modifier = Modifier.fillMaxWidth(), valueRange = valueRange)
+    LiquidSlider(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier.fillMaxWidth(),
+        valueRange = valueRange,
+        onValueChangeFinished = onValueChangeFinished,
+    )
 }
